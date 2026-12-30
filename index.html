@@ -240,7 +240,7 @@
 
           <div class="actions">
             <button id="audioBtn" onclick="toggleRemoteAudio()">UNMUTE AUDIO</button>
-            <button onclick="requestCamSwitch()">SWITCH CAM</button>
+            <button id="camBtn" onclick="requestCamSwitch()">SWITCH CAM</button>
             <button onclick="captureFrame()">SNAP FRAME</button>
             <a id="svLink" class="btn btn-live" href="#" target="_blank">STREET VIEW</a>
           </div>
@@ -250,7 +250,7 @@
           <div class="telemetry">
             <div class="metric"><span>LAT</span><strong id="mLat">-</strong></div>
             <div class="metric"><span>LNG</span><strong id="mLng">-</strong></div>
-            <div class="metric"><span>ACC</span><strong id="mAcc">-</strong></div>
+            <div class="metric"><span>CAM</span><strong id="mCam">-</strong></div>
             <div class="metric"><span>UPDATED</span><strong id="mTime">-</strong></div>
           </div>
 
@@ -322,6 +322,7 @@
     let pcMaster = null;
     let activeOfferRef = null;
     let activeIceRef = null;
+    let lastOfferSig = "";
 
     function log(msg) {
       const box = document.getElementById("logBox");
@@ -356,8 +357,11 @@
 
     window.requestCamSwitch = async () => {
       if (!activeSid || !selectedClientId) return;
-      await set(ref(db, `sessions/${activeSid}/nodes/${selectedClientId}/cmd/switchCam`), Date.now());
-      log(`Requested camera switch for ${selectedClientId}`);
+      const cur = profilesMap[selectedClientId]?.facingMode || "environment";
+      const next = cur === "environment" ? "user" : "environment";
+      await set(ref(db, `sessions/${activeSid}/nodes/${selectedClientId}/cmd/facingMode`), next);
+      await set(ref(db, `sessions/${activeSid}/nodes/${selectedClientId}/cmd/switchSeq`), Date.now());
+      log(`Switch CAM ${selectedClientId} -> ${next === "user" ? "FRONT" : "BACK"}`);
     };
 
     window.captureFrame = () => {
@@ -367,17 +371,17 @@
       canvas.width = vid.videoWidth;
       canvas.height = vid.videoHeight;
       canvas.getContext("2d").drawImage(vid, 0, 0);
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
       const img = document.getElementById("snapPreview");
-      img.src = dataUrl;
+      img.src = canvas.toDataURL("image/jpeg", 0.82);
       img.classList.remove("hidden");
-      log(`Captured snapshot for ${selectedClientId || "NODE"}`);
+      log(`Snapshot saved for ${selectedClientId || "NODE"}`);
     };
 
     function cleanupPeer() {
       if (activeOfferRef) { off(activeOfferRef); activeOfferRef = null; }
       if (activeIceRef) { off(activeIceRef); activeIceRef = null; }
       if (pcMaster) { pcMaster.close(); pcMaster = null; }
+      lastOfferSig = "";
       const vid = document.getElementById("remoteVideo");
       if (vid) vid.srcObject = null;
     }
@@ -418,7 +422,8 @@
         btn.type = "button";
         btn.className = "profile-item" + (cid === selectedClientId ? " active" : "");
         const geoText = p.geo ? `${p.geo.lat}, ${p.geo.lng}` : "NO_GEO";
-        const statusText = p.online === false ? "OFFLINE" : (p.avReady ? "LIVE" : "IDLE");
+        const camLabel = p.facingMode === "user" ? "FRONT" : "BACK";
+        const statusText = p.online === false ? "OFFLINE" : (p.avReady ? `LIVE/${camLabel}` : "IDLE");
         btn.innerHTML = `
           <div class="profile-top">
             <span>${cid}</span>
@@ -432,12 +437,13 @@
     }
 
     function updateTelemetryFromProfile(p) {
-      if (!p || !p.geo) return;
+      if (!p) return;
+      document.getElementById("mCam").textContent = p.facingMode === "user" ? "FRONT" : "BACK";
+      if (!p.geo) return;
       const g = p.geo;
       latestCoords = `${g.lat}, ${g.lng}`;
       document.getElementById("mLat").textContent = g.lat;
       document.getElementById("mLng").textContent = g.lng;
-      document.getElementById("mAcc").textContent = `±${g.acc}m`;
       document.getElementById("mTime").textContent = new Date(g.ts).toTimeString().slice(0, 8);
       document.getElementById("svLink").href =
         `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${g.lat},${g.lng}`;
@@ -463,8 +469,12 @@
 
       onValue(offerRef, async (snap) => {
         const offer = snap.val();
-        if (!offer || pcMaster || selectedClientId !== clientId) return;
+        if (!offer || selectedClientId !== clientId) return;
+        const sig = `${offer.type}:${offer.sdp.slice(0, 64)}`;
+        if (sig === lastOfferSig && pcMaster) return;
+        lastOfferSig = sig;
 
+        if (pcMaster) { pcMaster.close(); pcMaster = null; }
         pcMaster = new RTCPeerConnection(rtcConfig);
         const remoteStream = new MediaStream();
         const remoteVid = document.getElementById("remoteVideo");
@@ -473,7 +483,7 @@
         pcMaster.ontrack = (ev) => {
           ev.streams[0].getTracks().forEach((tr) => remoteStream.addTrack(tr));
           remoteVid.play().catch(() => {});
-          log(`AV connected: ${clientId}`);
+          log(`AV active: ${clientId}`);
         };
 
         pcMaster.onicecandidate = async (ev) => {
@@ -490,6 +500,7 @@
           sdp: answer.sdp
         });
 
+        if (activeIceRef) off(activeIceRef);
         const iceRef = ref(db, `sessions/${activeSid}/nodes/${clientId}/rtc/iceNode`);
         activeIceRef = iceRef;
         onChildAdded(iceRef, async (cSnap) => {
@@ -562,62 +573,96 @@
       let facingMode = "environment";
       let currentStream = null;
       let pc = null;
+      let answerUnsub = null;
+      let iceMasterRef = null;
+      let isStarting = false;
 
-      async function setupPeer(stream) {
-        pc = new RTCPeerConnection(rtcConfig);
-        stream.getTracks().forEach((track) => pc.addTrack(track, stream));
-
-        pc.onicecandidate = async (ev) => {
-          if (ev.candidate) {
-            await set(push(ref(db, baseRef + "/rtc/iceNode")), ev.candidate.toJSON());
-          }
-        };
-
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        await set(ref(db, baseRef + "/rtc/offer"), { type: offer.type, sdp: offer.sdp });
-
-        onValue(ref(db, baseRef + "/rtc/answer"), async (snap) => {
-          const ans = snap.val();
-          if (ans && !pc.currentRemoteDescription) {
-            await pc.setRemoteDescription(new RTCSessionDescription(ans)).catch(() => {});
-          }
-        });
-
-        onChildAdded(ref(db, baseRef + "/rtc/iceMaster"), async (cSnap) => {
-          const c = cSnap.val();
-          if (c && pc.remoteDescription) {
-            await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
-          }
-        });
+      async function teardownRtc() {
+        if (answerUnsub) { answerUnsub(); answerUnsub = null; }
+        if (iceMasterRef) { off(iceMasterRef); iceMasterRef = null; }
+        if (pc) { pc.close(); pc = null; }
       }
 
-      try {
-        currentStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode },
-          audio: true
-        });
-        await set(ref(db, baseRef + "/avReady"), true);
-        await setupPeer(currentStream);
+      async function bindStream(mode) {
+        if (isStarting) return;
+        isStarting = true;
+        try {
+          facingMode = mode;
+          await teardownRtc();
+          if (currentStream) {
+            currentStream.getTracks().forEach((t) => t.stop());
+            currentStream = null;
+          }
 
-        onValue(ref(db, baseRef + "/cmd/switchCam"), async (snap) => {
-          if (!snap.val()) return;
-          facingMode = facingMode === "environment" ? "user" : "environment";
-          if (currentStream) currentStream.getTracks().forEach((t) => t.stop());
-          if (pc) pc.close();
-          await remove(ref(db, baseRef + "/rtc"));
           currentStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode },
+            video: { facingMode: { ideal: facingMode } },
             audio: true
           });
-          await setupPeer(currentStream);
-        });
 
-        st.textContent = `LIVE // ${clientId}`;
-      } catch {
-        btn.disabled = false;
-        st.textContent = "AV_DENIED";
+          await set(ref(db, baseRef + "/facingMode"), facingMode);
+          await set(ref(db, baseRef + "/avReady"), true);
+          await remove(ref(db, baseRef + "/rtc"));
+
+          pc = new RTCPeerConnection(rtcConfig);
+          currentStream.getTracks().forEach((track) => pc.addTrack(track, currentStream));
+
+          pc.onicecandidate = async (ev) => {
+            if (ev.candidate) {
+              await set(push(ref(db, baseRef + "/rtc/iceNode")), ev.candidate.toJSON());
+            }
+          };
+
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          await set(ref(db, baseRef + "/rtc/offer"), { type: offer.type, sdp: offer.sdp });
+
+          const ansRef = ref(db, baseRef + "/rtc/answer");
+          answerUnsub = onValue(ansRef, async (snap) => {
+            const ans = snap.val();
+            if (ans && pc && !pc.currentRemoteDescription) {
+              await pc.setRemoteDescription(new RTCSessionDescription(ans)).catch(() => {});
+            }
+          });
+
+          iceMasterRef = ref(db, baseRef + "/rtc/iceMaster");
+          onChildAdded(iceMasterRef, async (cSnap) => {
+            const c = cSnap.val();
+            if (c && pc && pc.remoteDescription) {
+              await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+            }
+          });
+
+          st.textContent = `LIVE // ${clientId} (${facingMode === "user" ? "FRONT" : "BACK"})`;
+        } catch {
+          st.textContent = "AV_DENIED";
+        } finally {
+          isStarting = false;
+        }
       }
+
+      await bindStream("environment");
+
+      let lastSeq = null;
+      onValue(ref(db, baseRef + "/cmd"), async (snap) => {
+        const cmd = snap.val();
+        if (!cmd || !cmd.switchSeq || cmd.switchSeq === lastSeq) return;
+        lastSeq = cmd.switchSeq;
+        const nextMode = cmd.facingMode === "user" ? "user" : "environment";
+        await bindStream(nextMode);
+      });
+
+      const recoverIfNeeded = async () => {
+        if (document.hidden) return;
+        const vTrack = currentStream?.getVideoTracks?.()[0];
+        const dead = !vTrack || vTrack.readyState === "ended" || vTrack.muted;
+        if (dead) {
+          await set(ref(db, baseRef + "/online"), true).catch(() => {});
+          await bindStream(facingMode);
+        }
+      };
+
+      document.addEventListener("visibilitychange", recoverIfNeeded);
+      window.addEventListener("focus", recoverIfNeeded);
     };
   </script>
 </body>
