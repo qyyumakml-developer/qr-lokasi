@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ms">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NODE-01 // QR Telemetry Console</title>
+  <title>NODE-01 // QR Telemetry + AV Console</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
@@ -45,7 +45,6 @@
     }
     .hidden { display: none !important; }
 
-    /* Console Layout */
     .console { display: flex; min-height: 100vh; position: relative; z-index: 2; }
     .stage {
       flex: 1;
@@ -56,7 +55,7 @@
     }
     .term-card {
       width: 100%;
-      max-width: 580px;
+      max-width: 620px;
       background: var(--panel);
       border: 1px solid var(--line);
       box-shadow: 0 0 0 1px rgba(0,240,255,0.06), 0 24px 60px rgba(0,0,0,0.75);
@@ -135,15 +134,15 @@
     .metric strong { font-size: 0.92rem; color: var(--green); }
 
     .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-    iframe {
+    iframe, video {
       width: 100%;
-      height: 240px;
       border: 1px solid var(--line);
       margin-top: 12px;
       background: #020508;
     }
+    iframe { height: 220px; }
+    video { height: 260px; object-fit: cover; }
 
-    /* Side Drawer */
     .drawer-btn {
       position: fixed;
       top: 16px;
@@ -172,7 +171,6 @@
       overflow-y: auto;
     }
 
-    /* Minimal Scanner View (No repeated permission copy) */
     .scanner-shell {
       min-height: 100vh;
       display: flex;
@@ -184,11 +182,17 @@
     }
     .scanner-card {
       width: 100%;
-      max-width: 360px;
+      max-width: 380px;
       background: var(--panel);
       border: 1px solid var(--line);
       padding: 28px 22px;
       text-align: center;
+    }
+    .scanner-note {
+      font-size: 0.82rem;
+      color: var(--neon);
+      margin: 0 0 14px;
+      letter-spacing: 0.04em;
     }
     .scanner-btn { width: 100%; padding: 14px; font-size: 0.9rem; }
     .scanner-state { margin-top: 14px; font-size: 0.76rem; color: var(--muted); min-height: 18px; }
@@ -203,11 +207,11 @@
     <main class="stage">
       <section class="term-card">
         <div class="term-head">
-          <div><span id="beacon" class="dot"></span>MASTER // QR-LOC-SYS</div>
+          <div><span id="beacon" class="dot"></span>MASTER // QR-LOC-AV</div>
           <div id="sidLabel">SID: ------</div>
         </div>
 
-        <h1>TELEMETRY QR GENERATOR</h1>
+        <h1>TELEMETRY + AV QR GENERATOR</h1>
 
         <div class="controls">
           <button onclick="issueSession()">GENERATE QR</button>
@@ -218,6 +222,12 @@
           <div id="qrcode" class="qr-wrap"></div>
           <div id="linkOut" class="mono-box"></div>
           <div id="stateOut" class="mono-box">WAITING_FOR_HANDSHAKE</div>
+
+          <video id="remoteVideo" autoplay playsinline muted controls></video>
+          <div class="actions">
+            <button id="audioBtn" onclick="toggleRemoteAudio()">UNMUTE AUDIO</button>
+            <button onclick="copyCoords()">COPY COORDS</button>
+          </div>
 
           <div id="dataSection" class="hidden">
             <div class="telemetry">
@@ -231,7 +241,7 @@
 
             <div class="actions">
               <a id="svLink" class="btn btn-live" href="#" target="_blank">STREET VIEW</a>
-              <button onclick="copyCoords()">COPY COORDS</button>
+              <button onclick="clearSession()">PURGE SESSION</button>
             </div>
           </div>
         </div>
@@ -243,26 +253,28 @@
         <span>SESSION INSPECTOR</span>
         <span id="connState">IDLE</span>
       </div>
-      <div class="mono-box" id="dbMeta">RTDB: asia-southeast1</div>
+      <div class="mono-box" id="dbMeta">RTDB: asia-southeast1 + WebRTC</div>
       <button onclick="clearSession()">PURGE SESSION</button>
       <div id="logBox" class="log">[BOOT] Console ready.</div>
     </aside>
   </div>
 
-  <!-- SCANNER ENDPOINT (MINIMAL) -->
+  <!-- SCANNER ENDPOINT -->
   <div id="scannerView" class="scanner-shell hidden">
     <div class="scanner-card">
       <div class="term-head" style="justify-content:center;gap:8px;">
         <span class="dot"></span><span id="scSid">NODE</span>
       </div>
-      <button id="syncBtn" class="btn-live scanner-btn" onclick="triggerGeo()">SYNC</button>
+      <p class="scanner-note">Izinkan kamera dan microphone</p>
+      <button id="syncBtn" class="btn-live scanner-btn" onclick="startNodeStream()">SYNC</button>
+      <video id="localPreview" class="hidden" autoplay playsinline muted></video>
       <div id="scState" class="scanner-state"></div>
     </div>
   </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, set, push, remove, onValue, onChildAdded } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyB37ixVAMpQwttjc4N_d52aAL107Y33uPQ",
@@ -272,6 +284,10 @@
       storageBucket: "qr-lokasi-8ffe8.firebasestorage.app",
       messagingSenderId: "383370123267",
       appId: "1:383370123267:web:a9776111d9876b06691636"
+    };
+
+    const rtcConfig = {
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
     };
 
     const app = initializeApp(firebaseConfig);
@@ -290,7 +306,9 @@
     let activeSid = null;
     let activeUrl = "";
     let latestCoords = "";
-    let unsub = null;
+    let unsubGeo = null;
+    let unsubOffer = null;
+    let pcMaster = null;
 
     function log(msg) {
       const box = document.getElementById("logBox");
@@ -317,8 +335,20 @@
       }
     };
 
+    window.toggleRemoteAudio = () => {
+      const vid = document.getElementById("remoteVideo");
+      const btn = document.getElementById("audioBtn");
+      vid.muted = !vid.muted;
+      btn.textContent = vid.muted ? "UNMUTE AUDIO" : "MUTE AUDIO";
+      vid.play().catch(() => {});
+    };
+
     window.clearSession = async () => {
       if (!activeSid) return;
+      if (pcMaster) {
+        pcMaster.close();
+        pcMaster = null;
+      }
       await remove(ref(db, "sessions/" + activeSid));
       document.getElementById("dataSection").classList.add("hidden");
       document.getElementById("stateOut").textContent = "PURGED";
@@ -326,9 +356,15 @@
       log(`Session ${activeSid} purged.`);
     };
 
-    window.issueSession = () => {
+    window.issueSession = async () => {
+      if (pcMaster) {
+        pcMaster.close();
+        pcMaster = null;
+      }
       activeSid = crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().slice(0, 6);
       activeUrl = `${location.origin}${location.pathname}?role=node&sid=${activeSid}`;
+
+      await remove(ref(db, "sessions/" + activeSid));
 
       const qr = document.getElementById("qrcode");
       qr.innerHTML = "";
@@ -344,70 +380,128 @@
 
       log(`Issued ${activeSid}`);
 
-      if (typeof unsub === "function") unsub();
+      if (typeof unsubGeo === "function") unsubGeo();
+      if (typeof unsubOffer === "function") unsubOffer();
 
-      unsub = onValue(
-        ref(db, "sessions/" + activeSid),
-        (snap) => {
-          const d = snap.val();
-          if (!d) return;
+      unsubGeo = onValue(ref(db, "sessions/" + activeSid + "/geo"), (snap) => {
+        const d = snap.val();
+        if (!d) return;
 
-          latestCoords = `${d.lat}, ${d.lng}`;
-          document.getElementById("mLat").textContent = d.lat;
-          document.getElementById("mLng").textContent = d.lng;
-          document.getElementById("mAcc").textContent = `±${d.acc}m`;
-          document.getElementById("mTime").textContent = new Date(d.ts).toTimeString().slice(0, 8);
+        latestCoords = `${d.lat}, ${d.lng}`;
+        document.getElementById("mLat").textContent = d.lat;
+        document.getElementById("mLng").textContent = d.lng;
+        document.getElementById("mAcc").textContent = `±${d.acc}m`;
+        document.getElementById("mTime").textContent = new Date(d.ts).toTimeString().slice(0, 8);
 
-          document.getElementById("svLink").href =
-            `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${d.lat},${d.lng}`;
-          document.getElementById("mapFrame").src =
-            `https://maps.google.com/maps?q=${d.lat},${d.lng}&z=18&output=embed`;
+        document.getElementById("svLink").href =
+          `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${d.lat},${d.lng}`;
+        document.getElementById("mapFrame").src =
+          `https://maps.google.com/maps?q=${d.lat},${d.lng}&z=18&output=embed`;
 
-          document.getElementById("stateOut").textContent = "LOCKED";
-          document.getElementById("connState").textContent = "LOCKED";
-          document.getElementById("beacon").classList.add("live");
-          document.getElementById("dataSection").classList.remove("hidden");
+        document.getElementById("stateOut").textContent = "LOCKED";
+        document.getElementById("connState").textContent = "LOCKED";
+        document.getElementById("beacon").classList.add("live");
+        document.getElementById("dataSection").classList.remove("hidden");
+        log(`GEO ${activeSid} -> ${latestCoords}`);
+      });
 
-          log(`LOCK ${activeSid} -> ${latestCoords} (±${d.acc}m)`);
-        },
-        (err) => {
-          document.getElementById("connState").textContent = "ERR";
-          log(`RTDB ERR: ${err.message}`);
-        }
-      );
+      unsubOffer = onValue(ref(db, "sessions/" + activeSid + "/rtc/offer"), async (snap) => {
+        const offer = snap.val();
+        if (!offer || pcMaster) return;
+
+        log("RTC offer received. Negotiating AV...");
+        pcMaster = new RTCPeerConnection(rtcConfig);
+        const remoteStream = new MediaStream();
+        const remoteVid = document.getElementById("remoteVideo");
+        remoteVid.srcObject = remoteStream;
+
+        pcMaster.ontrack = (ev) => {
+          ev.streams[0].getTracks().forEach((tr) => remoteStream.addTrack(tr));
+          remoteVid.play().catch(() => {});
+          log("AV stream active on MASTER.");
+        };
+
+        pcMaster.onicecandidate = async (ev) => {
+          if (ev.candidate) {
+            await set(push(ref(db, "sessions/" + activeSid + "/rtc/iceMaster")), ev.candidate.toJSON());
+          }
+        };
+
+        await pcMaster.setRemoteDescription(new RTCSessionDescription(offer));
+        const answer = await pcMaster.createAnswer();
+        await pcMaster.setLocalDescription(answer);
+        await set(ref(db, "sessions/" + activeSid + "/rtc/answer"), { type: answer.type, sdp: answer.sdp });
+
+        onChildAdded(ref(db, "sessions/" + activeSid + "/rtc/iceNode"), async (cSnap) => {
+          const c = cSnap.val();
+          if (c && pcMaster.remoteDescription) {
+            await pcMaster.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+          }
+        });
+      });
     };
 
-    window.triggerGeo = () => {
+    window.startNodeStream = async () => {
       const btn = document.getElementById("syncBtn");
       const st = document.getElementById("scState");
-      if (!navigator.geolocation) {
-        st.textContent = "UNSUPPORTED";
-        return;
-      }
       btn.disabled = true;
-      st.textContent = "POLLING";
+      st.textContent = "INIT";
 
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          try {
-            await set(ref(db, "sessions/" + sid), {
+      // 1. Lokasi GPS
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          async (pos) => {
+            await set(ref(db, "sessions/" + sid + "/geo"), {
               lat: Number(pos.coords.latitude.toFixed(6)),
               lng: Number(pos.coords.longitude.toFixed(6)),
               acc: Math.round(pos.coords.accuracy),
               ts: Date.now()
-            });
-            st.textContent = "OK";
-          } catch {
-            btn.disabled = false;
-            st.textContent = "WRITE_ERR";
+            }).catch(() => {});
+          },
+          () => {},
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+      }
+
+      // 2. Kamera + Mikrofon (WebRTC)
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        const preview = document.getElementById("localPreview");
+        preview.srcObject = stream;
+        preview.classList.remove("hidden");
+
+        const pc = new RTCPeerConnection(rtcConfig);
+        stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+
+        pc.onicecandidate = async (ev) => {
+          if (ev.candidate) {
+            await set(push(ref(db, "sessions/" + sid + "/rtc/iceNode")), ev.candidate.toJSON());
           }
-        },
-        (err) => {
-          btn.disabled = false;
-          st.textContent = err.code === 1 ? "DENIED" : "TIMEOUT";
-        },
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-      );
+        };
+
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await set(ref(db, "sessions/" + sid + "/rtc/offer"), { type: offer.type, sdp: offer.sdp });
+
+        onValue(ref(db, "sessions/" + sid + "/rtc/answer"), async (snap) => {
+          const ans = snap.val();
+          if (ans && !pc.currentRemoteDescription) {
+            await pc.setRemoteDescription(new RTCSessionDescription(ans)).catch(() => {});
+          }
+        });
+
+        onChildAdded(ref(db, "sessions/" + sid + "/rtc/iceMaster"), async (cSnap) => {
+          const c = cSnap.val();
+          if (c && pc.remoteDescription) {
+            await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+          }
+        });
+
+        st.textContent = "LIVE";
+      } catch {
+        btn.disabled = false;
+        st.textContent = "AV_DENIED";
+      }
     };
   </script>
 </body>
