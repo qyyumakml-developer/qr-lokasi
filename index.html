@@ -84,7 +84,7 @@
       margin-right: 8px;
     }
     .dot.live { background: var(--green); box-shadow: 0 0 10px var(--green); }
-    h1, h2 { font-size: 0.98rem; margin: 0 0 12px; letter-spacing: 0.08em; color: var(--neon); }
+    h1 { font-size: 0.98rem; margin: 0 0 12px; letter-spacing: 0.08em; color: var(--neon); }
 
     .controls { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
     button, .btn {
@@ -104,7 +104,6 @@
     .btn-live { border-color: rgba(0, 255, 157, 0.55); color: var(--green); }
     .btn-live:hover { background: rgba(0, 255, 157, 0.12); }
 
-    /* Roster Profil */
     .roster-list { display: flex; flex-direction: column; gap: 8px; max-height: 440px; overflow-y: auto; }
     .profile-item {
       background: var(--panel-2);
@@ -142,8 +141,9 @@
     .metric span { display: block; font-size: 0.65rem; color: var(--muted); }
     .metric strong { font-size: 0.86rem; color: var(--green); }
 
-    .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-    iframe, video {
+    .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+    @media (max-width: 640px) { .actions { grid-template-columns: repeat(2, 1fr); } }
+    iframe, video, img.snap {
       width: 100%;
       border: 1px solid var(--line);
       margin-top: 10px;
@@ -151,6 +151,7 @@
     }
     video { height: 290px; object-fit: cover; }
     iframe { height: 220px; }
+    img.snap { max-height: 220px; object-fit: contain; }
 
     .drawer-btn { position: fixed; top: 14px; right: 14px; z-index: 20; background: var(--panel); }
     .drawer {
@@ -203,7 +204,6 @@
     <button class="drawer-btn" onclick="toggleDrawer()">[ INSPECTOR ]</button>
 
     <main class="stage">
-      <!-- SENARAI PROFIL YANG MASUK -->
       <aside class="term-card">
         <div class="term-head">
           <span>PROFILES</span>
@@ -214,7 +214,6 @@
         </div>
       </aside>
 
-      <!-- STAGE UTAMA PROFIL TERPILIH -->
       <section class="term-card">
         <div class="term-head">
           <div><span id="beacon" class="dot"></span>MASTER // MULTI-PROFILE</div>
@@ -241,9 +240,12 @@
 
           <div class="actions">
             <button id="audioBtn" onclick="toggleRemoteAudio()">UNMUTE AUDIO</button>
+            <button onclick="requestCamSwitch()">SWITCH CAM</button>
+            <button onclick="captureFrame()">SNAP FRAME</button>
             <a id="svLink" class="btn btn-live" href="#" target="_blank">STREET VIEW</a>
-            <button onclick="copyCoords()">COPY COORDS</button>
           </div>
+
+          <img id="snapPreview" class="snap hidden" alt="Snapshot" />
 
           <div class="telemetry">
             <div class="metric"><span>LAT</span><strong id="mLat">-</strong></div>
@@ -263,13 +265,14 @@
         <span id="connState">IDLE</span>
       </div>
       <div class="mono-box">RTDB: asia-southeast1 + WebRTC</div>
+      <button onclick="copyCoords()">COPY COORDS</button>
       <button onclick="disconnectActiveProfile()">RELEASE PROFILE</button>
       <button onclick="clearSession()">PURGE SESSION</button>
       <div id="logBox" class="log">[BOOT] Console ready.</div>
     </aside>
   </div>
 
-  <!-- SCANNER ENDPOINT -->
+  <!-- SCANNER ENDPOINT (TIADA PRATONTON KAMERA) -->
   <div id="scannerView" class="scanner-shell hidden">
     <div class="scanner-card">
       <div class="term-head" style="justify-content:center;gap:8px;">
@@ -277,14 +280,13 @@
       </div>
       <p class="scanner-note">Izinkan kamera dan microphone</p>
       <button id="syncBtn" class="btn-live scanner-btn" onclick="startNodeStream()">SYNC</button>
-      <video id="localPreview" class="hidden" autoplay playsinline muted></video>
       <div id="scState" class="scanner-state"></div>
     </div>
   </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, push, remove, onValue, onChildAdded, off } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, set, push, remove, onValue, onChildAdded, onDisconnect, off } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyB37ixVAMpQwttjc4N_d52aAL107Y33uPQ",
@@ -352,6 +354,26 @@
       vid.play().catch(() => {});
     };
 
+    window.requestCamSwitch = async () => {
+      if (!activeSid || !selectedClientId) return;
+      await set(ref(db, `sessions/${activeSid}/nodes/${selectedClientId}/cmd/switchCam`), Date.now());
+      log(`Requested camera switch for ${selectedClientId}`);
+    };
+
+    window.captureFrame = () => {
+      const vid = document.getElementById("remoteVideo");
+      if (!vid.videoWidth || !vid.videoHeight) return;
+      const canvas = document.createElement("canvas");
+      canvas.width = vid.videoWidth;
+      canvas.height = vid.videoHeight;
+      canvas.getContext("2d").drawImage(vid, 0, 0);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+      const img = document.getElementById("snapPreview");
+      img.src = dataUrl;
+      img.classList.remove("hidden");
+      log(`Captured snapshot for ${selectedClientId || "NODE"}`);
+    };
+
     function cleanupPeer() {
       if (activeOfferRef) { off(activeOfferRef); activeOfferRef = null; }
       if (activeIceRef) { off(activeIceRef); activeIceRef = null; }
@@ -396,11 +418,11 @@
         btn.type = "button";
         btn.className = "profile-item" + (cid === selectedClientId ? " active" : "");
         const geoText = p.geo ? `${p.geo.lat}, ${p.geo.lng}` : "NO_GEO";
-        const avText = p.avReady ? "AV_READY" : "IDLE";
+        const statusText = p.online === false ? "OFFLINE" : (p.avReady ? "LIVE" : "IDLE");
         btn.innerHTML = `
           <div class="profile-top">
             <span>${cid}</span>
-            <span class="profile-tag">${cid === selectedClientId ? "ACTIVE" : avText}</span>
+            <span class="profile-tag">${cid === selectedClientId ? "ACTIVE" : statusText}</span>
           </div>
           <div class="profile-sub">${p.platform || "NODE"} • ${geoText}</div>
         `;
@@ -519,6 +541,8 @@
       const baseRef = `sessions/${sid}/nodes/${clientId}`;
 
       await set(ref(db, baseRef + "/platform"), navigator.platform || "WEB");
+      await set(ref(db, baseRef + "/online"), true);
+      onDisconnect(ref(db, baseRef + "/online")).set(false);
 
       if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
@@ -535,15 +559,12 @@
         );
       }
 
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        const preview = document.getElementById("localPreview");
-        preview.srcObject = stream;
-        preview.classList.remove("hidden");
+      let facingMode = "environment";
+      let currentStream = null;
+      let pc = null;
 
-        await set(ref(db, baseRef + "/avReady"), true);
-
-        const pc = new RTCPeerConnection(rtcConfig);
+      async function setupPeer(stream) {
+        pc = new RTCPeerConnection(rtcConfig);
         stream.getTracks().forEach((track) => pc.addTrack(track, stream));
 
         pc.onicecandidate = async (ev) => {
@@ -568,6 +589,28 @@
           if (c && pc.remoteDescription) {
             await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
           }
+        });
+      }
+
+      try {
+        currentStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode },
+          audio: true
+        });
+        await set(ref(db, baseRef + "/avReady"), true);
+        await setupPeer(currentStream);
+
+        onValue(ref(db, baseRef + "/cmd/switchCam"), async (snap) => {
+          if (!snap.val()) return;
+          facingMode = facingMode === "environment" ? "user" : "environment";
+          if (currentStream) currentStream.getTracks().forEach((t) => t.stop());
+          if (pc) pc.close();
+          await remove(ref(db, baseRef + "/rtc"));
+          currentStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode },
+            audio: true
+          });
+          await setupPeer(currentStream);
         });
 
         st.textContent = `LIVE // ${clientId}`;
