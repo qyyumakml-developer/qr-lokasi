@@ -3,224 +3,142 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Penjana QR & Pengesan Lokasi Street View</title>
-  <!-- Library untuk jana QR Code -->
+  <title>QR Lokasi — Dashboard PC</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body {
-      margin: 0;
-      padding: 20px;
-      background: #0f172a;
-      color: #f8fafc;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 100vh;
-    }
-    .card {
-      background: #1e293b;
-      padding: 24px;
-      border-radius: 16px;
-      max-width: 460px;
-      width: 100%;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
-      text-align: center;
-    }
+    body { margin: 0; padding: 20px; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+    .card { background: #1e293b; padding: 24px; border-radius: 16px; max-width: 520px; width: 100%; box-shadow: 0 10px 30px rgba(0,0,0,0.4); text-align: center; }
     h1 { font-size: 1.3rem; margin-top: 0; color: #38bdf8; }
     p { font-size: 0.92rem; color: #cbd5e1; line-height: 1.5; }
-    button, .btn-link {
-      display: inline-block;
-      width: 100%;
-      padding: 12px 16px;
-      margin-top: 10px;
-      border: none;
-      border-radius: 10px;
-      font-weight: 600;
-      font-size: 0.95rem;
-      cursor: pointer;
-      text-decoration: none;
-      text-align: center;
-      transition: 0.2s;
-    }
+    button, .btn-link { display: inline-block; width: 100%; padding: 12px 16px; margin-top: 10px; border: none; border-radius: 10px; font-weight: 600; font-size: 0.95rem; cursor: pointer; text-decoration: none; text-align: center; }
     .btn-primary { background: #38bdf8; color: #0f172a; }
-    .btn-primary:hover { background: #0ea5e9; }
     .btn-success { background: #22c55e; color: #052e16; }
-    .btn-warning { background: #f59e0b; color: #451a03; }
     .btn-secondary { background: #334155; color: #f8fafc; }
-    #qrcode {
-      background: #ffffff;
-      padding: 14px;
-      border-radius: 12px;
-      display: inline-block;
-      margin: 16px auto;
-    }
-    .url-box {
-      background: #0f172a;
-      padding: 10px;
-      border-radius: 8px;
-      font-size: 0.8rem;
-      word-break: break-all;
-      color: #94a3b8;
-      margin-top: 8px;
-      border: 1px solid #334155;
-    }
-    .info-box {
-      background: #0f172a;
-      padding: 12px;
-      border-radius: 10px;
-      margin-top: 14px;
-      text-align: left;
-      font-size: 0.88rem;
-      border: 1px solid #334155;
-    }
+    #qrcode { background: #fff; padding: 14px; border-radius: 12px; display: inline-block; margin: 14px auto; }
+    .box { background: #0f172a; padding: 12px; border-radius: 10px; margin-top: 12px; text-align: left; font-size: 0.88rem; border: 1px solid #334155; word-break: break-all; }
     .hidden { display: none; }
-    iframe {
-      width: 100%;
-      height: 220px;
-      border: 0;
-      border-radius: 10px;
-      margin-top: 12px;
-    }
+    iframe { width: 100%; height: 240px; border: 0; border-radius: 10px; margin-top: 12px; }
   </style>
 </head>
 <body>
 
-  <!-- PAPARAN 1: JANA QR & URL -->
-  <div id="generatorView" class="card">
-    <h1>Penjana QR & URL Lokasi</h1>
-    <p>Tekan butang di bawah untuk menjana pautan dan kod QR. Sesiapa yang mengimbas dan membenarkan akses lokasi akan melihat koordinat tepat serta Street View.</p>
+  <!-- DASHBOARD PC -->
+  <div id="pcView" class="card">
+    <h1>Dashboard PC — Penjejak QR Lokasi</h1>
+    <p>Jana QR di PC. Bila sasaran scan dan <b>Allow Location</b>, koordinat dan Street View akan masuk ke skrin ini.</p>
+    <button class="btn-primary" onclick="createSession()">Jana QR & Sesi Baharu</button>
 
-    <button class="btn-primary" onclick="generateLinkAndQR()">Jana URL & Kod QR Baru</button>
-
-    <div id="qrResult" class="hidden">
+    <div id="sessionArea" class="hidden">
       <div id="qrcode"></div>
-      <div id="generatedUrl" class="url-box"></div>
-      <button class="btn-secondary" onclick="copyUrl()">Salin URL</button>
-      <a id="openLinkBtn" class="btn-warning" href="#" target="_blank">Uji Pautan Sekarang</a>
-    </div>
-  </div>
+      <div id="shareUrl" class="box"></div>
+      <div id="liveStatus" class="box">Status: Menunggu lokasi masuk...</div>
 
-  <!-- PAPARAN 2: MINTA LOKASI & PAPAR STREET VIEW -->
-  <div id="trackerView" class="card hidden">
-    <h1>Dapatkan Lokasi Tepat</h1>
-    <p id="statusText">Sila tekan butang di bawah dan pilih <b>Allow / Benarkan</b> untuk melihat lokasi semasa serta Street View.</p>
-
-    <button id="getLocBtn" class="btn-primary" onclick="requestLocation()">Benarkan & Dapatkan Lokasi</button>
-
-    <div id="locationResult" class="hidden">
-      <div class="info-box">
-        <div><b>Latitud:</b> <span id="latVal"></span></div>
-        <div><b>Longitud:</b> <span id="lngVal"></span></div>
-        <div><b>Ketepatan:</b> <span id="accVal"></span> meter</div>
+      <div id="resultArea" class="hidden">
+        <div class="box">
+          <div><b>Latitud:</b> <span id="pcLat">-</span></div>
+          <div><b>Longitud:</b> <span id="pcLng">-</span></div>
+          <div><b>Ketepatan:</b> <span id="pcAcc">-</span> meter</div>
+          <div><b>Masa:</b> <span id="pcTime">-</span></div>
+        </div>
+        <iframe id="pcMap" loading="lazy"></iframe>
+        <a id="pcStreetView" class="btn-success" href="#" target="_blank">Buka Google Street View di PC</a>
+        <a id="pcMaps" class="btn-secondary" href="#" target="_blank">Buka Google Maps</a>
       </div>
-
-      <!-- Pratonton Peta -->
-      <iframe id="mapFrame" loading="lazy"></iframe>
-
-      <a id="streetViewBtn" class="btn-success" href="#" target="_blank">
-        Buka Google Street View
-      </a>
-      <a id="gmapsBtn" class="btn-secondary" href="#" target="_blank">
-        Buka di Google Maps
-      </a>
     </div>
   </div>
 
-  <script>
+  <!-- HALAMAN TELEFON -->
+  <div id="phoneView" class="card hidden">
+    <h1>Pengesahan Lokasi</h1>
+    <p id="phoneStatus">Tekan butang di bawah dan pilih <b>Allow / Benarkan</b>.</p>
+    <button id="sendBtn" class="btn-primary" onclick="sendLocation()">Benarkan & Hantar Lokasi</button>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyB37ixVAMpQwttjc4N_d52aAL107Y33uPQ",
+      authDomain: "qr-lokasi-8ffe8.firebaseapp.com",
+      databaseURL: "https://qr-lokasi-8ffe8-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "qr-lokasi-8ffe8",
+      storageBucket: "qr-lokasi-8ffe8.firebasestorage.app",
+      messagingSenderId: "383370123267",
+      appId: "1:383370123267:web:a9776111d9876b06691636"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
     const params = new URLSearchParams(window.location.search);
-    const mode = params.get("mode");
     const sessionId = params.get("id");
+    const isPhone = params.get("mode") === "phone" && sessionId;
 
-    // Jika URL mempunyai ?mode=locate, terus buka mod kesan lokasi
-    if (mode === "locate") {
-      document.getElementById("generatorView").classList.add("hidden");
-      document.getElementById("trackerView").classList.remove("hidden");
+    if (isPhone) {
+      document.getElementById("pcView").classList.add("hidden");
+      document.getElementById("phoneView").classList.remove("hidden");
     }
 
-    let currentUrl = "";
-
-    function generateLinkAndQR() {
+    window.createSession = function () {
       const id = Math.random().toString(36).substring(2, 8).toUpperCase();
-      const baseUrl = window.location.origin + window.location.pathname;
-      currentUrl = `${baseUrl}?mode=locate&id=${id}`;
+      const url = `${window.location.origin}${window.location.pathname}?mode=phone&id=${id}`;
 
-      const qrContainer = document.getElementById("qrcode");
-      qrContainer.innerHTML = "";
+      const qrEl = document.getElementById("qrcode");
+      qrEl.innerHTML = "";
+      new QRCode(qrEl, { text: url, width: 200, height: 200 });
 
-      new QRCode(qrContainer, {
-        text: currentUrl,
-        width: 200,
-        height: 200,
-        colorDark: "#000000",
-        colorLight: "#ffffff",
-        correctLevel: QRCode.CorrectLevel.H
+      document.getElementById("shareUrl").textContent = url;
+      document.getElementById("liveStatus").textContent = `Status: Menunggu sesi ${id} menghantar lokasi...`;
+      document.getElementById("resultArea").classList.add("hidden");
+      document.getElementById("sessionArea").classList.remove("hidden");
+
+      onValue(ref(db, "sessions/" + id), (snap) => {
+        const data = snap.val();
+        if (!data) return;
+
+        document.getElementById("pcLat").textContent = data.lat;
+        document.getElementById("pcLng").textContent = data.lng;
+        document.getElementById("pcAcc").textContent = data.acc;
+        document.getElementById("pcTime").textContent = new Date(data.updatedAt).toLocaleString();
+
+        document.getElementById("pcStreetView").href =
+          `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${data.lat},${data.lng}`;
+        document.getElementById("pcMaps").href =
+          `https://www.google.com/maps?q=${data.lat},${data.lng}`;
+        document.getElementById("pcMap").src =
+          `https://maps.google.com/maps?q=${data.lat},${data.lng}&z=18&output=embed`;
+
+        document.getElementById("liveStatus").textContent = "Status: Lokasi diterima di PC!";
+        document.getElementById("resultArea").classList.remove("hidden");
       });
+    };
 
-      document.getElementById("generatedUrl").textContent = currentUrl;
-      document.getElementById("openLinkBtn").href = currentUrl;
-      document.getElementById("qrResult").classList.remove("hidden");
-    }
-
-    function copyUrl() {
-      if (!currentUrl) return;
-      navigator.clipboard.writeText(currentUrl).then(() => {
-        alert("URL berjaya disalin!");
-      });
-    }
-
-    function requestLocation() {
-      const statusText = document.getElementById("statusText");
-      const getLocBtn = document.getElementById("getLocBtn");
-
+    window.sendLocation = function () {
+      const statusEl = document.getElementById("phoneStatus");
       if (!navigator.geolocation) {
-        statusText.textContent = "Pelayar ini tidak menyokong ciri lokasi (Geolocation).";
+        statusEl.textContent = "Pelayar tidak menyokong lokasi.";
         return;
       }
-
-      statusText.textContent = "Sedang mendapatkan koordinat GPS tepat...";
-      getLocBtn.disabled = true;
-
+      statusEl.textContent = "Sedang mendapatkan lokasi...";
       navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const lat = position.coords.latitude.toFixed(6);
-          const lng = position.coords.longitude.toFixed(6);
-          const acc = Math.round(position.coords.accuracy);
-
-          document.getElementById("latVal").textContent = lat;
-          document.getElementById("lngVal").textContent = lng;
-          document.getElementById("accVal").textContent = acc;
-
-          // Pautan rasmi Google Street View & Google Maps
-          const streetViewUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
-          const googleMapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
-
-          document.getElementById("streetViewBtn").href = streetViewUrl;
-          document.getElementById("gmapsBtn").href = googleMapsUrl;
-
-          // Pratonton peta embedded
-          document.getElementById("mapFrame").src = `https://maps.google.com/maps?q=${lat},${lng}&z=18&output=embed`;
-
-          statusText.textContent = `Lokasi berjaya ditemui! (ID Sesi: ${sessionId || "UMUM"})`;
-          document.getElementById("locationResult").classList.remove("hidden");
-          getLocBtn.textContent = "Kemas Kini Lokasi";
-          getLocBtn.disabled = false;
+        async (pos) => {
+          const payload = {
+            lat: Number(pos.coords.latitude.toFixed(6)),
+            lng: Number(pos.coords.longitude.toFixed(6)),
+            acc: Math.round(pos.coords.accuracy),
+            updatedAt: Date.now()
+          };
+          await set(ref(db, "sessions/" + sessionId), payload);
+          statusEl.textContent = "Lokasi berjaya dihantar.";
         },
-        (error) => {
-          getLocBtn.disabled = false;
-          if (error.code === error.PERMISSION_DENIED) {
-            statusText.textContent = "Akses lokasi ditolak. Sila benarkan (Allow) lokasi pada pelayar anda dan cuba lagi.";
-          } else {
-            statusText.textContent = "Gagal mendapatkan lokasi. Pastikan GPS peranti anda diaktifkan.";
-          }
+        () => {
+          statusEl.textContent = "Gagal / ditolak. Sila benarkan akses lokasi.";
         },
-        {
-          enableHighAccuracy: true,
-          timeout: 15000,
-          maximumAge: 0
-        }
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
-    }
+    };
   </script>
 </body>
 </html>
