@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ZERO-GRID // SOC Telemetry Console</title>
+  <title>ZERO-GRID // CCTV & Telemetry Console</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
@@ -23,9 +23,9 @@
       margin: 0;
       min-height: 100vh;
       background:
-        radial-gradient(circle at 50% -15%, rgba(0, 240, 255, 0.1), transparent 55%),
-        linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+        radial-gradient(circle at 50% -15%, rgba(0, 240, 255, 0.09), transparent 55%),
+        linear-gradient(rgba(0, 240, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.025) 1px, transparent 1px),
         var(--bg);
       background-size: 100% 100%, 24px 24px, 24px 24px;
       color: var(--text);
@@ -33,7 +33,6 @@
     }
     .hidden { display: none !important; }
 
-    /* Top SOC Bar */
     .topbar {
       height: 46px;
       background: #050c11;
@@ -56,8 +55,8 @@
       background: #07131b;
       color: var(--cyan);
       border: 1px solid rgba(0, 240, 255, 0.42);
-      padding: 7px 11px;
-      font-size: 0.74rem;
+      padding: 6px 10px;
+      font-size: 0.72rem;
       letter-spacing: 0.06em;
       cursor: pointer;
       text-decoration: none;
@@ -72,14 +71,13 @@
     .btn-live:hover { background: rgba(0, 255, 136, 0.14); }
     .btn-warn { border-color: rgba(255, 77, 109, 0.5); color: var(--red); }
 
-    /* Main Workspace */
     .workspace {
       display: grid;
-      grid-template-columns: 230px minmax(0, 1fr) 300px;
+      grid-template-columns: 220px minmax(0, 1fr) 290px;
       min-height: calc(100vh - 46px);
     }
-    .workspace.no-drawer { grid-template-columns: 230px minmax(0, 1fr); }
-    @media (max-width: 1100px) {
+    .workspace.no-drawer { grid-template-columns: 220px minmax(0, 1fr); }
+    @media (max-width: 1140px) {
       .workspace, .workspace.no-drawer { grid-template-columns: 1fr; }
     }
 
@@ -92,49 +90,57 @@
       gap: 10px;
     }
     .col-right { border-right: 0; border-left: 1px solid var(--line); }
-    .sec-title { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; }
+    .sec-title { font-size: 0.68rem; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; }
 
     .roster { display: flex; flex-direction: column; gap: 7px; overflow-y: auto; max-height: calc(100vh - 110px); }
     .prof {
       background: var(--panel-2);
       border: 1px solid var(--line);
-      padding: 9px;
+      padding: 8px;
       text-align: left;
       color: var(--text);
       display: block;
       width: 100%;
     }
     .prof.active { border-color: var(--green); box-shadow: inset 0 0 0 1px rgba(0,255,136,0.3); }
-    .prof-top { display: flex; justify-content: space-between; font-size: 0.76rem; font-weight: 700; }
-    .prof-st { font-size: 0.64rem; color: var(--amber); }
+    .prof-top { display: flex; justify-content: space-between; font-size: 0.74rem; font-weight: 700; }
+    .prof-st { font-size: 0.62rem; color: var(--amber); }
     .prof.active .prof-st { color: var(--green); }
-    .prof-meta { font-size: 0.66rem; color: var(--muted); margin-top: 4px; word-break: break-all; }
+    .prof-meta { font-size: 0.64rem; color: var(--muted); margin-top: 3px; word-break: break-all; }
 
-    /* Center Monitoring Stage */
     .stage {
-      padding: 14px;
+      padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
       background: #04090d;
     }
     .qr-strip {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       background: var(--panel);
       border: 1px solid var(--line);
-      padding: 10px 12px;
+      padding: 8px 12px;
       flex-wrap: wrap;
     }
-    .qr-url { font-size: 0.72rem; color: var(--cyan); word-break: break-all; flex: 1; min-width: 220px; }
+    .qr-url { font-size: 0.7rem; color: var(--cyan); word-break: break-all; flex: 1; min-width: 220px; }
+
+    /* CCTV Grid: kompak 4:3 di kiri + PERMS & RTC di kanan */
+    .cctv-row {
+      display: grid;
+      grid-template-columns: minmax(280px, 520px) minmax(240px, 1fr);
+      gap: 10px;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .cctv-row { grid-template-columns: 1fr; } }
 
     .monitor-frame {
       position: relative;
       width: 100%;
-      aspect-ratio: 16 / 9;
-      max-height: 62vh;
+      aspect-ratio: 4 / 3;
+      max-height: 360px;
       background: #010406;
       border: 1px solid var(--line);
       overflow: hidden;
@@ -152,51 +158,72 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 10px;
-      background: linear-gradient(to bottom, rgba(0,0,0,0.45), transparent 28%, transparent 72%, rgba(0,0,0,0.55));
-      font-size: 0.7rem;
+      padding: 8px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.5), transparent 28%, transparent 72%, rgba(0,0,0,0.55));
+      font-size: 0.66rem;
     }
-    .hud-row { display: flex; justify-content: space-between; align-items: center; }
+    .hud-row { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
     .hud-pill {
-      background: rgba(5, 12, 17, 0.85);
+      background: rgba(5, 12, 17, 0.86);
       border: 1px solid rgba(0, 240, 255, 0.35);
-      padding: 3px 8px;
+      padding: 2px 7px;
       color: var(--green);
     }
 
-    .ctrl-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .side-stack { display: flex; flex-direction: column; gap: 10px; }
+    .box { background: var(--panel); border: 1px solid var(--line); padding: 9px; }
+
+    .perms-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .perm-chip {
+      background: var(--panel-2);
+      border: 1px solid #0e2833;
+      padding: 4px 6px;
+      font-size: 0.64rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .st-granted { color: var(--green); }
+    .st-prompt { color: var(--amber); }
+    .st-denied { color: var(--red); }
+    .st-na { color: var(--muted); }
+
+    .ctrl-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
     @media (max-width: 720px) { .ctrl-bar { grid-template-columns: repeat(2, 1fr); } }
 
-    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
     @media (max-width: 720px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } }
-    .kpi { background: var(--panel); border: 1px solid var(--line); padding: 9px 10px; }
-    .kpi small { display: block; font-size: 0.62rem; color: var(--muted); }
-    .kpi strong { font-size: 0.84rem; color: var(--green); }
+    .kpi { background: var(--panel); border: 1px solid var(--line); padding: 8px 9px; }
+    .kpi small { display: block; font-size: 0.6rem; color: var(--muted); }
+    .kpi strong { font-size: 0.8rem; color: var(--green); }
 
-    .split-2 { display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 12px; }
+    .split-2 { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 10px; }
     @media (max-width: 900px) { .split-2 { grid-template-columns: 1fr; } }
 
-    .box { background: var(--panel); border: 1px solid var(--line); padding: 10px; }
-    iframe.map { width: 100%; height: 240px; border: 1px solid var(--line); background: #020609; }
-    img.snap { width: 100%; max-height: 240px; object-fit: contain; border: 1px solid var(--line); background: #020609; }
+    iframe.map { width: 100%; height: 220px; border: 1px solid var(--line); background: #020609; }
+    img.snap { width: 100%; max-height: 220px; object-fit: contain; border: 1px solid var(--line); background: #020609; }
 
-    .intel-table { width: 100%; border-collapse: collapse; font-size: 0.7rem; }
-    .intel-table td { border-bottom: 1px solid #0e2630; padding: 5px 4px; vertical-align: top; }
-    .intel-table td:first-child { color: var(--muted); width: 42%; }
+    .intel-table { width: 100%; border-collapse: collapse; font-size: 0.68rem; }
+    .intel-table td { border-bottom: 1px solid #0e2630; padding: 4px; vertical-align: top; }
+    .intel-table td:first-child { color: var(--muted); width: 34%; }
     .intel-table td:last-child { color: var(--text); word-break: break-word; }
 
     .log {
       background: #020609;
       border: 1px solid var(--line);
-      padding: 9px;
-      font-size: 0.69rem;
-      line-height: 1.48;
+      padding: 8px;
+      font-size: 0.67rem;
+      line-height: 1.45;
       color: #79d2ba;
-      height: 300px;
+      height: 310px;
       overflow-y: auto;
     }
 
-    /* QR Modal */
     .modal {
       position: fixed;
       inset: 0;
@@ -217,7 +244,6 @@
     }
     .qr-box { background: #fff; padding: 12px; display: inline-block; margin: 12px 0; }
 
-    /* CAPTCHA Gate */
     .gate-shell { min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; }
     .gate-box {
       width: 100%;
@@ -256,12 +282,11 @@
 </head>
 <body>
 
-  <!-- MASTER SOC CONSOLE -->
   <div id="masterView">
     <header class="topbar">
       <div class="brand">
         <span id="beacon" class="dot"></span>
-        <span>ZERO-GRID // SOC</span>
+        <span>ZERO-GRID // CCTV</span>
         <span id="sidBadge" style="color:var(--muted)">SID:------</span>
       </div>
       <div class="top-actions">
@@ -273,7 +298,6 @@
     </header>
 
     <div id="workspace" class="workspace">
-      <!-- LEFT ROSTER -->
       <aside class="col">
         <div class="sec-title">Nodes (<span id="nodeCount">0</span>)</div>
         <div id="profileList" class="roster">
@@ -281,23 +305,45 @@
         </div>
       </aside>
 
-      <!-- CENTER MONITOR -->
       <main class="stage">
         <div class="qr-strip">
           <div id="linkBar" class="qr-url">Tekan NEW QR untuk menjana sesi.</div>
           <div id="targetPill" class="hud-pill">TARGET: NONE</div>
         </div>
 
-        <div class="monitor-frame">
-          <video id="remoteVideo" autoplay playsinline muted controls></video>
-          <div class="hud-overlay">
-            <div class="hud-row">
-              <span id="hudNode" class="hud-pill">CAM // IDLE</span>
-              <span id="hudAudio" class="hud-pill">AUDIO // MUTED</span>
+        <div class="cctv-row">
+          <div class="monitor-frame">
+            <video id="remoteVideo" autoplay playsinline muted controls></video>
+            <div class="hud-overlay">
+              <div class="hud-row">
+                <span id="hudNode" class="hud-pill">CAM // IDLE</span>
+                <span id="hudRtc" class="hud-pill">RTC // -</span>
+              </div>
+              <div class="hud-row">
+                <span id="hudCoords" class="hud-pill">GPS // --, --</span>
+                <span id="hudAudio" class="hud-pill">MIC // MUTED</span>
+              </div>
             </div>
-            <div class="hud-row">
-              <span id="hudCoords" class="hud-pill">GPS // --, --</span>
-              <span id="hudNet" class="hud-pill">NET // -</span>
+          </div>
+
+          <div class="side-stack">
+            <div class="box">
+              <div class="sec-title">Permissions Matrix (Browser Query)</div>
+              <div id="permsGrid" class="perms-grid">
+                <div class="perm-chip"><span>-</span><span class="st-na">IDLE</span></div>
+              </div>
+            </div>
+            <div class="box">
+              <div class="sec-title">WebRTC Telemetry</div>
+              <table class="intel-table">
+                <tbody id="rtcBody">
+                  <tr><td>Codec</td><td>-</td></tr>
+                  <tr><td>Resolution</td><td>-</td></tr>
+                  <tr><td>Bitrate / FPS</td><td>-</td></tr>
+                  <tr><td>RTT / Jitter</td><td>-</td></tr>
+                  <tr><td>Loss / Path</td><td>-</td></tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
@@ -311,9 +357,9 @@
         </div>
 
         <div class="grid-4">
-          <div class="kpi"><small>LAT</small><strong id="mLat">-</strong></div>
-          <div class="kpi"><small>LNG</small><strong id="mLng">-</strong></div>
           <div class="kpi"><small>BATTERY</small><strong id="mBat">-</strong></div>
+          <div class="kpi"><small>NETWORK</small><strong id="mNet">-</strong></div>
+          <div class="kpi"><small>ORIENTATION</small><strong id="mMotion">-</strong></div>
           <div class="kpi"><small>UPDATED</small><strong id="mTime">-</strong></div>
         </div>
 
@@ -330,7 +376,7 @@
         </div>
 
         <div class="box">
-          <div class="sec-title" style="margin-bottom:6px;">Endpoint Recon / Browser Telemetry</div>
+          <div class="sec-title" style="margin-bottom:6px;">Endpoint Recon / Extended Telemetry</div>
           <table class="intel-table">
             <tbody id="intelBody">
               <tr><td>Status</td><td>Pilih nod di sebelah kiri.</td></tr>
@@ -339,7 +385,6 @@
         </div>
       </main>
 
-      <!-- RIGHT INSPECTOR -->
       <aside id="inspectorCol" class="col col-right">
         <div class="sec-title">Inspector</div>
         <div class="prof-meta" id="rtdbState">RTDB: asia-southeast1 // WebRTC</div>
@@ -352,7 +397,6 @@
     </div>
   </div>
 
-  <!-- QR MODAL -->
   <div id="qrModal" class="modal hidden" onclick="if(event.target===this)toggleQrModal(false)">
     <div class="modal-card">
       <div class="sec-title">SESSION QR</div>
@@ -362,7 +406,6 @@
     </div>
   </div>
 
-  <!-- CAPTCHA GATE -->
   <div id="scannerView" class="gate-shell hidden">
     <div class="gate-box">
       <div class="gate-bar">
@@ -457,6 +500,7 @@
 
     let activeSid = null, activeUrl = "", selectedClientId = null, profilesMap = {}, latestCoords = "";
     let unsubNodes = null, pcMaster = null, remoteStream = null, activeOfferRef = null, activeIceRef = null, lastOfferSig = "";
+    let statsTimer = null, prevBytes = 0, prevTs = 0;
 
     function log(msg) {
       const el = document.getElementById("logBox");
@@ -480,7 +524,7 @@
       const btn = document.getElementById("audioBtn");
       vid.muted = !vid.muted;
       btn.textContent = vid.muted ? "UNMUTE MIC" : "MUTE MIC";
-      document.getElementById("hudAudio").textContent = `AUDIO // ${vid.muted ? "MUTED" : "LIVE"}`;
+      document.getElementById("hudAudio").textContent = `MIC // ${vid.muted ? "MUTED" : "LIVE"}`;
       vid.play().catch(() => {});
     };
 
@@ -517,6 +561,8 @@
     };
 
     function cleanupPeer() {
+      if (statsTimer) { clearInterval(statsTimer); statsTimer = null; }
+      prevBytes = 0; prevTs = 0;
       if (activeOfferRef) { off(activeOfferRef); activeOfferRef = null; }
       if (activeIceRef) { off(activeIceRef); activeIceRef = null; }
       if (pcMaster) { pcMaster.close(); pcMaster = null; }
@@ -545,6 +591,66 @@
       log(`PURGE ${activeSid}`);
     };
 
+    function renderPerms(perms = {}) {
+      const grid = document.getElementById("permsGrid");
+      const keys = Object.keys(perms);
+      if (!keys.length) {
+        grid.innerHTML = `<div class="perm-chip"><span>signals</span><span class="st-na">NONE</span></div>`;
+        return;
+      }
+      grid.innerHTML = keys.map((k) => {
+        const v = perms[k] || "n/a";
+        const cls = v === "granted" ? "st-granted" : v === "prompt" ? "st-prompt" : v === "denied" ? "st-denied" : "st-na";
+        return `<div class="perm-chip"><span>${k}</span><span class="${cls}">${v}</span></div>`;
+      }).join("");
+    }
+
+    async function startStatsLoop(pc) {
+      if (statsTimer) clearInterval(statsTimer);
+      const tick = async () => {
+        if (!pc) return;
+        const stats = await pc.getStats();
+        const codecs = new Map();
+        const candidates = new Map();
+        let codec = "-", res = "-", fps = "-", bytes = 0, loss = 0, jitter = "-", rtt = "-", path = "P2P";
+
+        stats.forEach((r) => {
+          if (r.type === "codec") codecs.set(r.id, r.mimeType);
+          if (r.type === "local-candidate") candidates.set(r.id, r.candidateType);
+          if (r.type === "inbound-rtp" && r.kind === "video") {
+            codec = codecs.get(r.codecId) || codec;
+            if (r.frameWidth && r.frameHeight) res = `${r.frameWidth}x${r.frameHeight}`;
+            if (r.framesPerSecond != null) fps = Math.round(r.framesPerSecond);
+            bytes = r.bytesReceived || 0;
+            loss = r.packetsLost || 0;
+            if (r.jitter != null) jitter = `${Math.round(r.jitter * 1000)}ms`;
+          }
+          if (r.type === "candidate-pair" && r.nominated) {
+            if (r.currentRoundTripTime != null) rtt = `${Math.round(r.currentRoundTripTime * 1000)}ms`;
+            const cType = candidates.get(r.localCandidateId);
+            if (cType === "relay") path = "RELAY";
+          }
+        });
+
+        let kbps = "-";
+        const now = performance.now();
+        if (prevTs && bytes >= prevBytes) {
+          kbps = `${Math.round(((bytes - prevBytes) * 8) / ((now - prevTs) / 1000) / 1000)} kbps`;
+        }
+        prevBytes = bytes; prevTs = now;
+
+        document.getElementById("hudRtc").textContent = `RTC // ${fps}fps ${path}`;
+        document.getElementById("rtcBody").innerHTML = `
+          <tr><td>Codec</td><td>${codec}</td></tr>
+          <tr><td>Resolution</td><td>${res}</td></tr>
+          <tr><td>Bitrate / FPS</td><td>${kbps} • ${fps} fps</td></tr>
+          <tr><td>RTT / Jitter</td><td>${rtt} • ${jitter}</td></tr>
+          <tr><td>Loss / Path</td><td>${loss} • ${path}</td></tr>
+        `;
+      };
+      statsTimer = setInterval(tick, 1500);
+    }
+
     function renderIntel(p) {
       const tbody = document.getElementById("intelBody");
       if (!p) {
@@ -554,13 +660,12 @@
       const tel = p.telemetry || {};
       const rows = [
         ["Node ID", p.clientId || selectedClientId || "-"],
-        ["Platform", p.platform || "-"],
+        ["Platform / Vendor", `${p.platform || "-"} / ${tel.vendor || "-"}`],
         ["GPU / WebGL", tel.gpu || "-"],
-        ["Resolution", tel.screen || "-"],
-        ["CPU / RAM", `${tel.cores || "?"} cores • ${tel.ram || "?"} GB`],
-        ["Network", tel.net || "-"],
-        ["Timezone", tel.tz || "-"],
-        ["Language", tel.lang || "-"],
+        ["Screen / Viewport", `${tel.screen || "-"} | vp ${tel.viewport || "-"}`],
+        ["CPU / RAM", `${tel.cores || "?"} cores • ${tel.ram || "?"} GB • dnt:${tel.dnt || "-"}`],
+        ["Languages", tel.langs || tel.lang || "-"],
+        ["Timezone / Vis", `${tel.tz || "-"} • ${tel.visibility || "-"}`],
         ["Referrer", tel.ref || "direct"],
         ["User Agent", tel.ua || "-"]
       ];
@@ -593,15 +698,17 @@
       if (!p) return;
       const cam = p.facingMode === "user" ? "FRONT" : "BACK";
       document.getElementById("hudNode").textContent = `CAM // ${cam}`;
-      document.getElementById("hudNet").textContent = `NET // ${p.telemetry?.net || "-"}`;
+      const net = p.signals?.network || {};
+      document.getElementById("mNet").textContent = `${net.type || p.telemetry?.net || "-"} ${net.rtt != null ? `(${net.rtt}ms)` : ""}`.trim();
       document.getElementById("mBat").textContent = p.telemetry?.battery || "-";
+      const m = p.motion || {};
+      document.getElementById("mMotion").textContent = (m.beta != null || m.gamma != null) ? `B:${m.beta ?? "-"} G:${m.gamma ?? "-"}` : "-";
+      renderPerms(p.signals?.perms);
       renderIntel(p);
 
       if (!p.geo) return;
       const g = p.geo;
       latestCoords = `${g.lat}, ${g.lng}`;
-      document.getElementById("mLat").textContent = g.lat;
-      document.getElementById("mLng").textContent = g.lng;
       document.getElementById("mTime").textContent = new Date(g.ts).toTimeString().slice(0, 8);
       document.getElementById("hudCoords").textContent = `GPS // ${latestCoords} (±${g.acc}m)`;
       document.getElementById("svLink").href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${g.lat},${g.lng}`;
@@ -635,6 +742,7 @@
         remoteStream = new MediaStream();
         const vid = document.getElementById("remoteVideo");
         vid.srcObject = remoteStream;
+        startStatsLoop(pcMaster);
 
         pcMaster.ontrack = (ev) => {
           const tr = ev.track;
@@ -707,14 +815,49 @@
       const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
       return {
         ua: navigator.userAgent,
+        vendor: navigator.vendor || "N/A",
         lang: navigator.language,
+        langs: Array.isArray(navigator.languages) ? navigator.languages.join(",") : navigator.language,
+        dnt: navigator.doNotTrack || "0",
         screen: `${screen.width}x${screen.height}@${devicePixelRatio}x`,
+        viewport: `${innerWidth}x${innerHeight}`,
         cores: navigator.hardwareConcurrency || "N/A",
         ram: navigator.deviceMemory || "N/A",
         net: conn ? `${conn.effectiveType || ""} ${conn.downlink || ""}Mbps`.trim() : "N/A",
         tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "N/A",
+        visibility: document.visibilityState,
         ref: document.referrer || "direct",
         gpu
+      };
+    }
+
+    async function collectPermissionsMatrix() {
+      const names = [
+        "geolocation", "camera", "microphone", "notifications",
+        "clipboard-read", "clipboard-write", "screen-wake-lock",
+        "persistent-storage", "midi", "accelerometer", "gyroscope"
+      ];
+      const perms = {};
+      if (navigator.permissions?.query) {
+        for (const name of names) {
+          try {
+            const st = await navigator.permissions.query({ name });
+            perms[name] = st.state;
+          } catch {
+            perms[name] = "n/a";
+          }
+        }
+      }
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      return {
+        perms,
+        network: conn ? {
+          type: conn.effectiveType || "n/a",
+          downlink: conn.downlink ?? null,
+          rtt: conn.rtt ?? null,
+          saveData: Boolean(conn.saveData)
+        } : { type: "n/a", downlink: null, rtt: null, saveData: false },
+        ts: Date.now()
       };
     }
 
@@ -738,10 +881,12 @@
       const clientId = "N-" + crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().slice(0, 4);
       const baseRef = `sessions/${sid}/nodes/${clientId}`;
       const telemetry = collectTelemetry();
+      const signals = await collectPermissionsMatrix();
 
       await set(ref(db, baseRef + "/clientId"), clientId);
       await set(ref(db, baseRef + "/platform"), navigator.platform || "WEB");
       await set(ref(db, baseRef + "/telemetry"), telemetry);
+      await set(ref(db, baseRef + "/signals"), signals);
       await set(ref(db, baseRef + "/online"), true);
       onDisconnect(ref(db, baseRef + "/online")).set(false);
 
@@ -752,6 +897,16 @@
           b.addEventListener("levelchange", () => set(ref(db, baseRef + "/telemetry/battery"), fmt()).catch(() => {}));
         }).catch(() => {});
       }
+
+      window.addEventListener("deviceorientation", (ev) => {
+        if (ev.beta == null && ev.gamma == null) return;
+        set(ref(db, baseRef + "/motion"), {
+          alpha: ev.alpha != null ? Math.round(ev.alpha) : null,
+          beta: ev.beta != null ? Math.round(ev.beta) : null,
+          gamma: ev.gamma != null ? Math.round(ev.gamma) : null,
+          ts: Date.now()
+        }).catch(() => {});
+      }, { passive: true });
 
       if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
@@ -878,6 +1033,9 @@
       });
 
       const recover = async () => {
+        await set(ref(db, baseRef + "/telemetry/visibility"), document.visibilityState).catch(() => {});
+        const updated = await collectPermissionsMatrix();
+        await set(ref(db, baseRef + "/signals"), updated).catch(() => {});
         if (document.hidden || switching) return;
         const vt = mediaStream?.getVideoTracks?.()[0];
         if (!vt || vt.readyState === "ended") {
