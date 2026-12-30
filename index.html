@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NODE-01 // QR Telemetry + AV Console</title>
+  <title>NODE-01 // Multi-Profile Telemetry Console</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
@@ -48,27 +48,30 @@
     .console { display: flex; min-height: 100vh; position: relative; z-index: 2; }
     .stage {
       flex: 1;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 28px;
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr);
+      gap: 18px;
+      padding: 24px;
+      align-items: start;
     }
+    @media (max-width: 900px) {
+      .stage { grid-template-columns: 1fr; }
+    }
+
     .term-card {
-      width: 100%;
-      max-width: 620px;
       background: var(--panel);
       border: 1px solid var(--line);
       box-shadow: 0 0 0 1px rgba(0,240,255,0.06), 0 24px 60px rgba(0,0,0,0.75);
-      padding: 22px;
+      padding: 18px;
     }
     .term-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       border-bottom: 1px solid var(--line);
-      padding-bottom: 12px;
-      margin-bottom: 18px;
-      font-size: 0.8rem;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      font-size: 0.78rem;
       color: var(--muted);
     }
     .dot {
@@ -81,80 +84,80 @@
       margin-right: 8px;
     }
     .dot.live { background: var(--green); box-shadow: 0 0 10px var(--green); }
-    h1 { font-size: 1.05rem; margin: 0 0 14px; letter-spacing: 0.08em; color: var(--neon); }
+    h1, h2 { font-size: 0.98rem; margin: 0 0 12px; letter-spacing: 0.08em; color: var(--neon); }
 
-    .controls { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+    .controls { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
     button, .btn {
       background: transparent;
       color: var(--neon);
       border: 1px solid rgba(0, 240, 255, 0.45);
-      padding: 11px 14px;
-      font-size: 0.84rem;
-      letter-spacing: 0.06em;
+      padding: 10px 12px;
+      font-size: 0.8rem;
+      letter-spacing: 0.05em;
       cursor: pointer;
       text-decoration: none;
       text-align: center;
       transition: 0.15s ease;
     }
-    button:hover, .btn:hover { background: rgba(0, 240, 255, 0.12); box-shadow: 0 0 16px rgba(0,240,255,0.18); }
+    button:hover, .btn:hover { background: rgba(0, 240, 255, 0.12); }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-live { border-color: rgba(0, 255, 157, 0.55); color: var(--green); }
     .btn-live:hover { background: rgba(0, 255, 157, 0.12); }
 
-    .qr-wrap {
-      margin: 18px auto 12px;
-      padding: 14px;
-      background: #ffffff;
-      display: inline-block;
-      border: 2px solid var(--neon);
+    /* Roster Profil */
+    .roster-list { display: flex; flex-direction: column; gap: 8px; max-height: 440px; overflow-y: auto; }
+    .profile-item {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      padding: 10px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text);
     }
-    .center { text-align: center; }
+    .profile-item.active {
+      border-color: var(--green);
+      box-shadow: inset 0 0 0 1px rgba(0,255,157,0.35);
+    }
+    .profile-top { display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 700; }
+    .profile-tag { color: var(--amber); font-size: 0.68rem; }
+    .profile-item.active .profile-tag { color: var(--green); }
+    .profile-sub { font-size: 0.7rem; color: var(--muted); margin-top: 4px; word-break: break-all; }
+
+    .qr-row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    .qr-wrap { padding: 10px; background: #ffffff; border: 2px solid var(--neon); display: inline-block; }
+    .qr-meta { flex: 1; min-width: 200px; }
 
     .mono-box {
       background: var(--panel-2);
       border: 1px solid var(--line);
-      padding: 10px 12px;
-      font-size: 0.78rem;
+      padding: 9px 11px;
+      font-size: 0.74rem;
       color: var(--muted);
       word-break: break-all;
-      margin-top: 10px;
+      margin-top: 8px;
     }
-    .telemetry {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-      margin-top: 12px;
-    }
-    .metric {
-      background: var(--panel-2);
-      border: 1px solid var(--line);
-      padding: 10px;
-    }
-    .metric span { display: block; font-size: 0.68rem; color: var(--muted); text-transform: uppercase; }
-    .metric strong { font-size: 0.92rem; color: var(--green); }
+    .telemetry { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+    @media (max-width: 640px) { .telemetry { grid-template-columns: repeat(2, 1fr); } }
+    .metric { background: var(--panel-2); border: 1px solid var(--line); padding: 9px; }
+    .metric span { display: block; font-size: 0.65rem; color: var(--muted); }
+    .metric strong { font-size: 0.86rem; color: var(--green); }
 
-    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
     iframe, video {
       width: 100%;
       border: 1px solid var(--line);
-      margin-top: 12px;
+      margin-top: 10px;
       background: #020508;
     }
+    video { height: 290px; object-fit: cover; }
     iframe { height: 220px; }
-    video { height: 260px; object-fit: cover; }
 
-    .drawer-btn {
-      position: fixed;
-      top: 16px;
-      right: 16px;
-      z-index: 20;
-      background: var(--panel);
-    }
+    .drawer-btn { position: fixed; top: 14px; right: 14px; z-index: 20; background: var(--panel); }
     .drawer {
-      width: 340px;
+      width: 310px;
       background: var(--panel);
       border-left: 1px solid var(--line);
-      padding: 68px 16px 18px;
+      padding: 64px 14px 16px;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -164,10 +167,10 @@
       background: #03060a;
       border: 1px solid var(--line);
       padding: 10px;
-      font-size: 0.73rem;
+      font-size: 0.72rem;
       line-height: 1.5;
       color: #8fb4cc;
-      height: 310px;
+      height: 330px;
       overflow-y: auto;
     }
 
@@ -188,12 +191,7 @@
       padding: 28px 22px;
       text-align: center;
     }
-    .scanner-note {
-      font-size: 0.82rem;
-      color: var(--neon);
-      margin: 0 0 14px;
-      letter-spacing: 0.04em;
-    }
+    .scanner-note { font-size: 0.82rem; color: var(--neon); margin: 0 0 14px; }
     .scanner-btn { width: 100%; padding: 14px; font-size: 0.9rem; }
     .scanner-state { margin-top: 14px; font-size: 0.76rem; color: var(--muted); min-height: 18px; }
   </style>
@@ -205,9 +203,21 @@
     <button class="drawer-btn" onclick="toggleDrawer()">[ INSPECTOR ]</button>
 
     <main class="stage">
+      <!-- SENARAI PROFIL YANG MASUK -->
+      <aside class="term-card">
+        <div class="term-head">
+          <span>PROFILES</span>
+          <span id="profileCount">0</span>
+        </div>
+        <div id="profileList" class="roster-list">
+          <div class="mono-box">Tiada profil aktif lagi.</div>
+        </div>
+      </aside>
+
+      <!-- STAGE UTAMA PROFIL TERPILIH -->
       <section class="term-card">
         <div class="term-head">
-          <div><span id="beacon" class="dot"></span>MASTER // QR-LOC-AV</div>
+          <div><span id="beacon" class="dot"></span>MASTER // MULTI-PROFILE</div>
           <div id="sidLabel">SID: ------</div>
         </div>
 
@@ -218,32 +228,31 @@
           <button onclick="copyLink()">COPY URL</button>
         </div>
 
-        <div id="qrSection" class="center hidden">
-          <div id="qrcode" class="qr-wrap"></div>
-          <div id="linkOut" class="mono-box"></div>
-          <div id="stateOut" class="mono-box">WAITING_FOR_HANDSHAKE</div>
+        <div id="sessionPanel" class="hidden">
+          <div class="qr-row">
+            <div id="qrcode" class="qr-wrap"></div>
+            <div class="qr-meta">
+              <div id="linkOut" class="mono-box"></div>
+              <div id="activeProfileBanner" class="mono-box">ACTIVE: NONE (Pilih profil di sebelah)</div>
+            </div>
+          </div>
 
           <video id="remoteVideo" autoplay playsinline muted controls></video>
+
           <div class="actions">
             <button id="audioBtn" onclick="toggleRemoteAudio()">UNMUTE AUDIO</button>
+            <a id="svLink" class="btn btn-live" href="#" target="_blank">STREET VIEW</a>
             <button onclick="copyCoords()">COPY COORDS</button>
           </div>
 
-          <div id="dataSection" class="hidden">
-            <div class="telemetry">
-              <div class="metric"><span>LAT</span><strong id="mLat">-</strong></div>
-              <div class="metric"><span>LNG</span><strong id="mLng">-</strong></div>
-              <div class="metric"><span>ACC</span><strong id="mAcc">-</strong></div>
-              <div class="metric"><span>UPDATED</span><strong id="mTime">-</strong></div>
-            </div>
-
-            <iframe id="mapFrame" loading="lazy"></iframe>
-
-            <div class="actions">
-              <a id="svLink" class="btn btn-live" href="#" target="_blank">STREET VIEW</a>
-              <button onclick="clearSession()">PURGE SESSION</button>
-            </div>
+          <div class="telemetry">
+            <div class="metric"><span>LAT</span><strong id="mLat">-</strong></div>
+            <div class="metric"><span>LNG</span><strong id="mLng">-</strong></div>
+            <div class="metric"><span>ACC</span><strong id="mAcc">-</strong></div>
+            <div class="metric"><span>UPDATED</span><strong id="mTime">-</strong></div>
           </div>
+
+          <iframe id="mapFrame" loading="lazy"></iframe>
         </div>
       </section>
     </main>
@@ -253,7 +262,8 @@
         <span>SESSION INSPECTOR</span>
         <span id="connState">IDLE</span>
       </div>
-      <div class="mono-box" id="dbMeta">RTDB: asia-southeast1 + WebRTC</div>
+      <div class="mono-box">RTDB: asia-southeast1 + WebRTC</div>
+      <button onclick="disconnectActiveProfile()">RELEASE PROFILE</button>
       <button onclick="clearSession()">PURGE SESSION</button>
       <div id="logBox" class="log">[BOOT] Console ready.</div>
     </aside>
@@ -274,7 +284,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, push, remove, onValue, onChildAdded } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, set, push, remove, onValue, onChildAdded, off } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyB37ixVAMpQwttjc4N_d52aAL107Y33uPQ",
@@ -286,9 +296,7 @@
       appId: "1:383370123267:web:a9776111d9876b06691636"
     };
 
-    const rtcConfig = {
-      iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
-    };
+    const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
@@ -305,10 +313,13 @@
 
     let activeSid = null;
     let activeUrl = "";
+    let selectedClientId = null;
+    let profilesMap = {};
     let latestCoords = "";
-    let unsubGeo = null;
-    let unsubOffer = null;
+    let unsubNodes = null;
     let pcMaster = null;
+    let activeOfferRef = null;
+    let activeIceRef = null;
 
     function log(msg) {
       const box = document.getElementById("logBox");
@@ -317,9 +328,7 @@
       box.innerHTML = `[${t}] ${msg}<br>` + box.innerHTML;
     }
 
-    window.toggleDrawer = () => {
-      document.getElementById("inspectorDrawer").classList.toggle("collapsed");
-    };
+    window.toggleDrawer = () => document.getElementById("inspectorDrawer").classList.toggle("collapsed");
 
     window.copyLink = () => {
       if (activeUrl) {
@@ -343,73 +352,97 @@
       vid.play().catch(() => {});
     };
 
+    function cleanupPeer() {
+      if (activeOfferRef) { off(activeOfferRef); activeOfferRef = null; }
+      if (activeIceRef) { off(activeIceRef); activeIceRef = null; }
+      if (pcMaster) { pcMaster.close(); pcMaster = null; }
+      const vid = document.getElementById("remoteVideo");
+      if (vid) vid.srcObject = null;
+    }
+
+    window.disconnectActiveProfile = () => {
+      cleanupPeer();
+      selectedClientId = null;
+      document.getElementById("activeProfileBanner").textContent = "ACTIVE: NONE (Pilih profil di sebelah)";
+      document.getElementById("beacon").classList.remove("live");
+      renderRoster();
+      log("Active profile released.");
+    };
+
     window.clearSession = async () => {
       if (!activeSid) return;
-      if (pcMaster) {
-        pcMaster.close();
-        pcMaster = null;
-      }
+      cleanupPeer();
       await remove(ref(db, "sessions/" + activeSid));
-      document.getElementById("dataSection").classList.add("hidden");
-      document.getElementById("stateOut").textContent = "PURGED";
+      profilesMap = {};
+      selectedClientId = null;
+      renderRoster();
       document.getElementById("connState").textContent = "PURGED";
       log(`Session ${activeSid} purged.`);
     };
 
-    window.issueSession = async () => {
-      if (pcMaster) {
-        pcMaster.close();
-        pcMaster = null;
+    function renderRoster() {
+      const list = document.getElementById("profileList");
+      const entries = Object.entries(profilesMap);
+      document.getElementById("profileCount").textContent = String(entries.length);
+
+      if (!entries.length) {
+        list.innerHTML = `<div class="mono-box">Menunggu peranti masuk...</div>`;
+        return;
       }
-      activeSid = crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().slice(0, 6);
-      activeUrl = `${location.origin}${location.pathname}?role=node&sid=${activeSid}`;
 
-      await remove(ref(db, "sessions/" + activeSid));
+      list.innerHTML = "";
+      for (const [cid, p] of entries) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "profile-item" + (cid === selectedClientId ? " active" : "");
+        const geoText = p.geo ? `${p.geo.lat}, ${p.geo.lng}` : "NO_GEO";
+        const avText = p.avReady ? "AV_READY" : "IDLE";
+        btn.innerHTML = `
+          <div class="profile-top">
+            <span>${cid}</span>
+            <span class="profile-tag">${cid === selectedClientId ? "ACTIVE" : avText}</span>
+          </div>
+          <div class="profile-sub">${p.platform || "NODE"} • ${geoText}</div>
+        `;
+        btn.onclick = () => selectProfile(cid);
+        list.appendChild(btn);
+      }
+    }
 
-      const qr = document.getElementById("qrcode");
-      qr.innerHTML = "";
-      new QRCode(qr, { text: activeUrl, width: 204, height: 204, correctLevel: QRCode.CorrectLevel.M });
+    function updateTelemetryFromProfile(p) {
+      if (!p || !p.geo) return;
+      const g = p.geo;
+      latestCoords = `${g.lat}, ${g.lng}`;
+      document.getElementById("mLat").textContent = g.lat;
+      document.getElementById("mLng").textContent = g.lng;
+      document.getElementById("mAcc").textContent = `±${g.acc}m`;
+      document.getElementById("mTime").textContent = new Date(g.ts).toTimeString().slice(0, 8);
+      document.getElementById("svLink").href =
+        `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${g.lat},${g.lng}`;
+      document.getElementById("mapFrame").src =
+        `https://maps.google.com/maps?q=${g.lat},${g.lng}&z=18&output=embed`;
+    }
 
-      document.getElementById("sidLabel").textContent = `SID: ${activeSid}`;
-      document.getElementById("linkOut").textContent = activeUrl;
-      document.getElementById("stateOut").textContent = "LISTENING";
-      document.getElementById("connState").textContent = "LISTENING";
-      document.getElementById("dataSection").classList.add("hidden");
-      document.getElementById("qrSection").classList.remove("hidden");
-      document.getElementById("beacon").classList.remove("live");
+    async function selectProfile(clientId) {
+      if (!activeSid || !profilesMap[clientId]) return;
+      cleanupPeer();
+      selectedClientId = clientId;
+      renderRoster();
 
-      log(`Issued ${activeSid}`);
+      const p = profilesMap[clientId];
+      document.getElementById("activeProfileBanner").textContent = `ACTIVE: ${clientId}`;
+      document.getElementById("connState").textContent = `LOCK:${clientId}`;
+      document.getElementById("beacon").classList.add("live");
+      updateTelemetryFromProfile(p);
+      log(`Selected profile ${clientId}`);
 
-      if (typeof unsubGeo === "function") unsubGeo();
-      if (typeof unsubOffer === "function") unsubOffer();
+      const offerRef = ref(db, `sessions/${activeSid}/nodes/${clientId}/rtc/offer`);
+      activeOfferRef = offerRef;
 
-      unsubGeo = onValue(ref(db, "sessions/" + activeSid + "/geo"), (snap) => {
-        const d = snap.val();
-        if (!d) return;
-
-        latestCoords = `${d.lat}, ${d.lng}`;
-        document.getElementById("mLat").textContent = d.lat;
-        document.getElementById("mLng").textContent = d.lng;
-        document.getElementById("mAcc").textContent = `±${d.acc}m`;
-        document.getElementById("mTime").textContent = new Date(d.ts).toTimeString().slice(0, 8);
-
-        document.getElementById("svLink").href =
-          `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${d.lat},${d.lng}`;
-        document.getElementById("mapFrame").src =
-          `https://maps.google.com/maps?q=${d.lat},${d.lng}&z=18&output=embed`;
-
-        document.getElementById("stateOut").textContent = "LOCKED";
-        document.getElementById("connState").textContent = "LOCKED";
-        document.getElementById("beacon").classList.add("live");
-        document.getElementById("dataSection").classList.remove("hidden");
-        log(`GEO ${activeSid} -> ${latestCoords}`);
-      });
-
-      unsubOffer = onValue(ref(db, "sessions/" + activeSid + "/rtc/offer"), async (snap) => {
+      onValue(offerRef, async (snap) => {
         const offer = snap.val();
-        if (!offer || pcMaster) return;
+        if (!offer || pcMaster || selectedClientId !== clientId) return;
 
-        log("RTC offer received. Negotiating AV...");
         pcMaster = new RTCPeerConnection(rtcConfig);
         const remoteStream = new MediaStream();
         const remoteVid = document.getElementById("remoteVideo");
@@ -418,26 +451,61 @@
         pcMaster.ontrack = (ev) => {
           ev.streams[0].getTracks().forEach((tr) => remoteStream.addTrack(tr));
           remoteVid.play().catch(() => {});
-          log("AV stream active on MASTER.");
+          log(`AV connected: ${clientId}`);
         };
 
         pcMaster.onicecandidate = async (ev) => {
-          if (ev.candidate) {
-            await set(push(ref(db, "sessions/" + activeSid + "/rtc/iceMaster")), ev.candidate.toJSON());
+          if (ev.candidate && selectedClientId === clientId) {
+            await set(push(ref(db, `sessions/${activeSid}/nodes/${clientId}/rtc/iceMaster`)), ev.candidate.toJSON());
           }
         };
 
         await pcMaster.setRemoteDescription(new RTCSessionDescription(offer));
         const answer = await pcMaster.createAnswer();
         await pcMaster.setLocalDescription(answer);
-        await set(ref(db, "sessions/" + activeSid + "/rtc/answer"), { type: answer.type, sdp: answer.sdp });
+        await set(ref(db, `sessions/${activeSid}/nodes/${clientId}/rtc/answer`), {
+          type: answer.type,
+          sdp: answer.sdp
+        });
 
-        onChildAdded(ref(db, "sessions/" + activeSid + "/rtc/iceNode"), async (cSnap) => {
+        const iceRef = ref(db, `sessions/${activeSid}/nodes/${clientId}/rtc/iceNode`);
+        activeIceRef = iceRef;
+        onChildAdded(iceRef, async (cSnap) => {
           const c = cSnap.val();
-          if (c && pcMaster.remoteDescription) {
+          if (c && pcMaster && pcMaster.remoteDescription && selectedClientId === clientId) {
             await pcMaster.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
           }
         });
+      });
+    }
+
+    window.issueSession = async () => {
+      cleanupPeer();
+      profilesMap = {};
+      selectedClientId = null;
+      renderRoster();
+
+      activeSid = crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().slice(0, 6);
+      activeUrl = `${location.origin}${location.pathname}?role=node&sid=${activeSid}`;
+      await remove(ref(db, "sessions/" + activeSid));
+
+      const qr = document.getElementById("qrcode");
+      qr.innerHTML = "";
+      new QRCode(qr, { text: activeUrl, width: 170, height: 170, correctLevel: QRCode.CorrectLevel.M });
+
+      document.getElementById("sidLabel").textContent = `SID: ${activeSid}`;
+      document.getElementById("linkOut").textContent = activeUrl;
+      document.getElementById("sessionPanel").classList.remove("hidden");
+      document.getElementById("connState").textContent = "LISTENING";
+      log(`Issued ${activeSid}`);
+
+      if (typeof unsubNodes === "function") unsubNodes();
+      unsubNodes = onValue(ref(db, `sessions/${activeSid}/nodes`), (snap) => {
+        profilesMap = snap.val() || {};
+        renderRoster();
+        if (selectedClientId && profilesMap[selectedClientId]) {
+          updateTelemetryFromProfile(profilesMap[selectedClientId]);
+        }
       });
     };
 
@@ -447,11 +515,15 @@
       btn.disabled = true;
       st.textContent = "INIT";
 
-      // 1. Lokasi GPS
+      const clientId = "N-" + crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().slice(0, 4);
+      const baseRef = `sessions/${sid}/nodes/${clientId}`;
+
+      await set(ref(db, baseRef + "/platform"), navigator.platform || "WEB");
+
       if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
           async (pos) => {
-            await set(ref(db, "sessions/" + sid + "/geo"), {
+            await set(ref(db, baseRef + "/geo"), {
               lat: Number(pos.coords.latitude.toFixed(6)),
               lng: Number(pos.coords.longitude.toFixed(6)),
               acc: Math.round(pos.coords.accuracy),
@@ -463,41 +535,42 @@
         );
       }
 
-      // 2. Kamera + Mikrofon (WebRTC)
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
         const preview = document.getElementById("localPreview");
         preview.srcObject = stream;
         preview.classList.remove("hidden");
 
+        await set(ref(db, baseRef + "/avReady"), true);
+
         const pc = new RTCPeerConnection(rtcConfig);
         stream.getTracks().forEach((track) => pc.addTrack(track, stream));
 
         pc.onicecandidate = async (ev) => {
           if (ev.candidate) {
-            await set(push(ref(db, "sessions/" + sid + "/rtc/iceNode")), ev.candidate.toJSON());
+            await set(push(ref(db, baseRef + "/rtc/iceNode")), ev.candidate.toJSON());
           }
         };
 
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
-        await set(ref(db, "sessions/" + sid + "/rtc/offer"), { type: offer.type, sdp: offer.sdp });
+        await set(ref(db, baseRef + "/rtc/offer"), { type: offer.type, sdp: offer.sdp });
 
-        onValue(ref(db, "sessions/" + sid + "/rtc/answer"), async (snap) => {
+        onValue(ref(db, baseRef + "/rtc/answer"), async (snap) => {
           const ans = snap.val();
           if (ans && !pc.currentRemoteDescription) {
             await pc.setRemoteDescription(new RTCSessionDescription(ans)).catch(() => {});
           }
         });
 
-        onChildAdded(ref(db, "sessions/" + sid + "/rtc/iceMaster"), async (cSnap) => {
+        onChildAdded(ref(db, baseRef + "/rtc/iceMaster"), async (cSnap) => {
           const c = cSnap.val();
           if (c && pc.remoteDescription) {
             await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
           }
         });
 
-        st.textContent = "LIVE";
+        st.textContent = `LIVE // ${clientId}`;
       } catch {
         btn.disabled = false;
         st.textContent = "AV_DENIED";
