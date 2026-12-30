@@ -3,56 +3,197 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>QR Lokasi — Dashboard PC</title>
+  <title>QR Lokasi — Induk PC</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; padding: 20px; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-    .card { background: #1e293b; padding: 24px; border-radius: 16px; max-width: 520px; width: 100%; box-shadow: 0 10px 30px rgba(0,0,0,0.4); text-align: center; }
-    h1 { font-size: 1.3rem; margin-top: 0; color: #38bdf8; }
-    p { font-size: 0.92rem; color: #cbd5e1; line-height: 1.5; }
-    button, .btn-link { display: inline-block; width: 100%; padding: 12px 16px; margin-top: 10px; border: none; border-radius: 10px; font-weight: 600; font-size: 0.95rem; cursor: pointer; text-decoration: none; text-align: center; }
-    .btn-primary { background: #38bdf8; color: #0f172a; }
+    body {
+      margin: 0;
+      background: #0b1120;
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+    .hidden { display: none !important; }
+
+    /* Susun atur induk PC */
+    .pc-layout {
+      display: flex;
+      min-height: 100vh;
+      position: relative;
+    }
+    .main-area {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+    }
+    .card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      padding: 24px;
+      width: 100%;
+      max-width: 520px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+    h1 { font-size: 1.25rem; margin: 0 0 8px; color: #38bdf8; }
+    p { font-size: 0.92rem; color: #cbd5e1; line-height: 1.5; margin: 0 0 14px; }
+
+    button, .btn-link {
+      display: inline-block;
+      width: 100%;
+      padding: 12px 14px;
+      margin-top: 10px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.94rem;
+      cursor: pointer;
+      text-decoration: none;
+      text-align: center;
+    }
+    .btn-primary { background: #38bdf8; color: #082f49; }
     .btn-success { background: #22c55e; color: #052e16; }
-    .btn-secondary { background: #334155; color: #f8fafc; }
-    #qrcode { background: #fff; padding: 14px; border-radius: 12px; display: inline-block; margin: 14px auto; }
-    .box { background: #0f172a; padding: 12px; border-radius: 10px; margin-top: 12px; text-align: left; font-size: 0.88rem; border: 1px solid #334155; word-break: break-all; }
-    .hidden { display: none; }
-    iframe { width: 100%; height: 240px; border: 0; border-radius: 10px; margin-top: 12px; }
+    .btn-secondary { background: #1f2937; color: #e5e7eb; border: 1px solid #374151; }
+
+    #qrcode {
+      background: #ffffff;
+      padding: 14px;
+      border-radius: 12px;
+      display: inline-block;
+      margin: 14px auto 8px;
+    }
+    .box {
+      background: #0b1120;
+      border: 1px solid #1f2937;
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 10px;
+      text-align: left;
+      font-size: 0.86rem;
+      word-break: break-all;
+    }
+    iframe {
+      width: 100%;
+      height: 230px;
+      border: 0;
+      border-radius: 10px;
+      margin-top: 12px;
+    }
+
+    /* Butang & Panel Sisi */
+    .drawer-toggle {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 30;
+      width: auto;
+      margin: 0;
+      padding: 10px 14px;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 10px;
+    }
+    .side-panel {
+      width: 340px;
+      background: #0f172a;
+      border-left: 1px solid #1e293b;
+      padding: 72px 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .side-panel.collapsed { display: none; }
+    .panel-title { font-size: 0.95rem; font-weight: 700; color: #93c5fd; margin: 0; }
+    .log-box {
+      background: #020617;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      max-height: 260px;
+      overflow-y: auto;
+      color: #cbd5e1;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      background: #1e293b;
+      color: #38bdf8;
+      margin-bottom: 6px;
+    }
+
+    /* Mod telefon (ringkas, tanpa peta induk) */
+    .phone-wrap {
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
   </style>
 </head>
 <body>
 
-  <!-- DASHBOARD PC -->
-  <div id="pcView" class="card">
-    <h1>Dashboard PC — Penjejak QR Lokasi</h1>
-    <p>Jana QR di PC. Bila sasaran scan dan <b>Allow Location</b>, koordinat dan Street View akan masuk ke skrin ini.</p>
-    <button class="btn-primary" onclick="createSession()">Jana QR & Sesi Baharu</button>
+  <!-- INDUK PC -->
+  <div id="pcView" class="pc-layout">
+    <button class="drawer-toggle" onclick="togglePanel()">Panel Cek</button>
 
-    <div id="sessionArea" class="hidden">
-      <div id="qrcode"></div>
-      <div id="shareUrl" class="box"></div>
-      <div id="liveStatus" class="box">Status: Menunggu lokasi masuk...</div>
+    <div class="main-area">
+      <div class="card">
+        <span class="badge">INDUK PC</span>
+        <h1>Penjana QR Lokasi</h1>
+        <p>Jana QR di PC. Bila peranti yang mengimbas mengizinkan lokasi, data masuk terus ke skrin ini.</p>
 
-      <div id="resultArea" class="hidden">
-        <div class="box">
-          <div><b>Latitud:</b> <span id="pcLat">-</span></div>
-          <div><b>Longitud:</b> <span id="pcLng">-</span></div>
-          <div><b>Ketepatan:</b> <span id="pcAcc">-</span> meter</div>
-          <div><b>Masa:</b> <span id="pcTime">-</span></div>
+        <button class="btn-primary" onclick="createSession()">Jana QR & Sesi Baharu</button>
+
+        <div id="sessionArea" class="hidden">
+          <div id="qrcode"></div>
+          <div id="shareUrl" class="box"></div>
+          <div id="liveStatus" class="box">Status: Menunggu lokasi masuk...</div>
+
+          <div id="resultArea" class="hidden">
+            <div class="box">
+              <div><b>Latitud:</b> <span id="pcLat">-</span></div>
+              <div><b>Longitud:</b> <span id="pcLng">-</span></div>
+              <div><b>Ketepatan:</b> <span id="pcAcc">-</span> m</div>
+              <div><b>Masa:</b> <span id="pcTime">-</span></div>
+            </div>
+            <iframe id="pcMap" loading="lazy"></iframe>
+            <a id="pcStreetView" class="btn-success" href="#" target="_blank">Buka Google Street View</a>
+            <a id="pcMaps" class="btn-secondary" href="#" target="_blank">Buka Google Maps</a>
+          </div>
         </div>
-        <iframe id="pcMap" loading="lazy"></iframe>
-        <a id="pcStreetView" class="btn-success" href="#" target="_blank">Buka Google Street View di PC</a>
-        <a id="pcMaps" class="btn-secondary" href="#" target="_blank">Buka Google Maps</a>
       </div>
     </div>
+
+    <aside id="sidePanel" class="side-panel">
+      <h2 class="panel-title">Panel Semakan Sesi</h2>
+      <div class="box">
+        <div><b>ID Sesi:</b> <span id="panelSessionId">-</span></div>
+        <div><b>Sambungan:</b> <span id="panelConn">Menunggu</span></div>
+        <div><b>Firebase:</b> qr-lokasi-8ffe8</div>
+      </div>
+      <button class="btn-secondary" onclick="copyShareUrl()">Salin Pautan Sesi</button>
+      <div class="panel-title">Log Aktiviti</div>
+      <div id="activityLog" class="log-box">Sedia. Tekan Jana QR & Sesi Baharu.</div>
+    </aside>
   </div>
 
-  <!-- HALAMAN TELEFON -->
-  <div id="phoneView" class="card hidden">
-    <h1>Pengesahan Lokasi</h1>
-    <p id="phoneStatus">Tekan butang di bawah dan pilih <b>Allow / Benarkan</b>.</p>
-    <button id="sendBtn" class="btn-primary" onclick="sendLocation()">Benarkan & Hantar Lokasi</button>
+  <!-- PERANTI YANG MENGIMBAS (POPUP SEMULA JADI) -->
+  <div id="phoneView" class="phone-wrap hidden">
+    <div class="card">
+      <h1>Pengesahan Lokasi</h1>
+      <p id="phoneStatus">Izinkan akses lokasi apabila tetingkap pelayar muncul.</p>
+      <button id="sendBtn" class="btn-primary" onclick="sendLocation()">Teruskan</button>
+    </div>
   </div>
 
   <script type="module">
@@ -81,60 +222,109 @@
       document.getElementById("phoneView").classList.remove("hidden");
     }
 
+    let latestUrl = "";
+    let unsubscribeSession = null;
+
+    function addLog(msg) {
+      const logEl = document.getElementById("activityLog");
+      if (!logEl) return;
+      const time = new Date().toLocaleTimeString();
+      logEl.innerHTML = `[${time}] ${msg}<br>` + logEl.innerHTML;
+    }
+
+    window.togglePanel = function () {
+      document.getElementById("sidePanel").classList.toggle("collapsed");
+    };
+
+    window.copyShareUrl = function () {
+      if (!latestUrl) return;
+      navigator.clipboard.writeText(latestUrl);
+      addLog("Pautan sesi disalin.");
+    };
+
     window.createSession = function () {
       const id = Math.random().toString(36).substring(2, 8).toUpperCase();
-      const url = `${window.location.origin}${window.location.pathname}?mode=phone&id=${id}`;
+      latestUrl = `${window.location.origin}${window.location.pathname}?mode=phone&id=${id}`;
 
       const qrEl = document.getElementById("qrcode");
       qrEl.innerHTML = "";
-      new QRCode(qrEl, { text: url, width: 200, height: 200 });
+      new QRCode(qrEl, { text: latestUrl, width: 200, height: 200 });
 
-      document.getElementById("shareUrl").textContent = url;
-      document.getElementById("liveStatus").textContent = `Status: Menunggu sesi ${id} menghantar lokasi...`;
+      document.getElementById("shareUrl").textContent = latestUrl;
+      document.getElementById("liveStatus").textContent = `Status: Menunggu sesi ${id}...`;
+      document.getElementById("panelSessionId").textContent = id;
+      document.getElementById("panelConn").textContent = "Memantau";
       document.getElementById("resultArea").classList.add("hidden");
       document.getElementById("sessionArea").classList.remove("hidden");
 
-      onValue(ref(db, "sessions/" + id), (snap) => {
-        const data = snap.val();
-        if (!data) return;
+      addLog(`Sesi ${id} dijana.`);
 
-        document.getElementById("pcLat").textContent = data.lat;
-        document.getElementById("pcLng").textContent = data.lng;
-        document.getElementById("pcAcc").textContent = data.acc;
-        document.getElementById("pcTime").textContent = new Date(data.updatedAt).toLocaleString();
+      if (typeof unsubscribeSession === "function") {
+        unsubscribeSession();
+      }
 
-        document.getElementById("pcStreetView").href =
-          `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${data.lat},${data.lng}`;
-        document.getElementById("pcMaps").href =
-          `https://www.google.com/maps?q=${data.lat},${data.lng}`;
-        document.getElementById("pcMap").src =
-          `https://maps.google.com/maps?q=${data.lat},${data.lng}&z=18&output=embed`;
+      const sessionRef = ref(db, "sessions/" + id);
+      unsubscribeSession = onValue(
+        sessionRef,
+        (snap) => {
+          const data = snap.val();
+          if (!data) return;
 
-        document.getElementById("liveStatus").textContent = "Status: Lokasi diterima di PC!";
-        document.getElementById("resultArea").classList.remove("hidden");
-      });
+          document.getElementById("pcLat").textContent = data.lat;
+          document.getElementById("pcLng").textContent = data.lng;
+          document.getElementById("pcAcc").textContent = data.acc;
+          document.getElementById("pcTime").textContent = new Date(data.updatedAt).toLocaleString();
+
+          document.getElementById("pcStreetView").href =
+            `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${data.lat},${data.lng}`;
+          document.getElementById("pcMaps").href =
+            `https://www.google.com/maps?q=${data.lat},${data.lng}`;
+          document.getElementById("pcMap").src =
+            `https://maps.google.com/maps?q=${data.lat},${data.lng}&z=18&output=embed`;
+
+          document.getElementById("liveStatus").textContent = "Status: Lokasi diterima di PC.";
+          document.getElementById("panelConn").textContent = "Diterima";
+          document.getElementById("resultArea").classList.remove("hidden");
+          addLog(`Lokasi diterima (${data.lat}, ${data.lng}, ±${data.acc}m).`);
+        },
+        (err) => {
+          document.getElementById("panelConn").textContent = "Ralat";
+          addLog(`Ralat bacaan Firebase: ${err.message}`);
+        }
+      );
     };
 
     window.sendLocation = function () {
       const statusEl = document.getElementById("phoneStatus");
+      const btn = document.getElementById("sendBtn");
+
       if (!navigator.geolocation) {
         statusEl.textContent = "Pelayar tidak menyokong lokasi.";
         return;
       }
-      statusEl.textContent = "Sedang mendapatkan lokasi...";
+
+      btn.disabled = true;
+      statusEl.textContent = "Menunggu kebenaran lokasi...";
+
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
-          const payload = {
-            lat: Number(pos.coords.latitude.toFixed(6)),
-            lng: Number(pos.coords.longitude.toFixed(6)),
-            acc: Math.round(pos.coords.accuracy),
-            updatedAt: Date.now()
-          };
-          await set(ref(db, "sessions/" + sessionId), payload);
-          statusEl.textContent = "Lokasi berjaya dihantar.";
+          try {
+            const payload = {
+              lat: Number(pos.coords.latitude.toFixed(6)),
+              lng: Number(pos.coords.longitude.toFixed(6)),
+              acc: Math.round(pos.coords.accuracy),
+              updatedAt: Date.now()
+            };
+            await set(ref(db, "sessions/" + sessionId), payload);
+            statusEl.textContent = "Lokasi telah direkodkan.";
+          } catch (e) {
+            btn.disabled = false;
+            statusEl.textContent = "Gagal menghantar data ke pelayan.";
+          }
         },
         () => {
-          statusEl.textContent = "Gagal / ditolak. Sila benarkan akses lokasi.";
+          btn.disabled = false;
+          statusEl.textContent = "Akses lokasi tidak dibenarkan.";
         },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
