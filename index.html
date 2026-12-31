@@ -72,6 +72,7 @@
     .btn-live { border-color: rgba(0, 255, 136, 0.55); color: var(--green); }
     .btn-live:hover { background: rgba(0, 255, 136, 0.14); }
     .btn-warn { border-color: rgba(255, 77, 109, 0.55); color: var(--red); }
+    .btn-active { border-color: var(--amber); color: var(--amber); background: rgba(255, 190, 11, 0.14); }
 
     .workspace {
       display: grid;
@@ -194,8 +195,9 @@
     .st-denied { color: var(--red); }
     .st-na { color: var(--muted); }
 
-    .ctrl-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
-    @media (max-width: 720px) { .ctrl-bar { grid-template-columns: repeat(2, 1fr); } }
+    .ctrl-bar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; }
+    @media (max-width: 900px) { .ctrl-bar { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 560px) { .ctrl-bar { grid-template-columns: repeat(2, 1fr); } }
 
     .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
     @media (max-width: 720px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } }
@@ -394,6 +396,7 @@
         <div class="ctrl-bar">
           <button id="audioBtn" onclick="toggleRemoteAudio()">UNMUTE MIC</button>
           <button id="camBtn" onclick="requestCamSwitch()">FLIP CAM</button>
+          <button id="torchBtn" onclick="requestTorchToggle()">FLASH OFF</button>
           <button onclick="captureFrame()">SNAP FRAME</button>
           <button onclick="copyCoords()">COPY GPS</button>
           <a id="svLink" class="btn btn-live" href="#" target="_blank">STREET VIEW</a>
@@ -465,7 +468,7 @@
   </div>
 
   <script>
-    const RECAPTCHA_SITE_KEY = "6LfXYFUuAAAAABE36IjOxKPNwy1J1u3ooRv0JXR-";
+    const RECAPTCHA_SITE_KEY = "6LfXYfUcAAAAABE36jOxKPNwy1J1u3ooRv0JXR-";
     let recaptchaWidgetId = null;
 
     window.onRecaptchaLoad = function () {
@@ -536,6 +539,14 @@
       el.innerHTML = `[${new Date().toTimeString().slice(0, 8)}] ${msg}<br>` + el.innerHTML;
     }
 
+    function syncTorchButton(p) {
+      const btn = document.getElementById("torchBtn");
+      if (!btn) return;
+      const on = Boolean(p?.cmd?.torch);
+      btn.textContent = on ? "FLASH ON" : "FLASH OFF";
+      btn.classList.toggle("btn-active", on);
+    }
+
     window.toggleDrawer = () => {
       const col = document.getElementById("inspectorCol");
       const ws = document.getElementById("workspace");
@@ -563,6 +574,16 @@
       await set(ref(db, `sessions/${activeSid}/nodes/${selectedClientId}/cmd/facingMode`), next);
       await set(ref(db, `sessions/${activeSid}/nodes/${selectedClientId}/cmd/switchSeq`), Date.now());
       log(`FLIP ${selectedClientId} -> ${next === "user" ? "FRONT" : "BACK"}`);
+    };
+
+    window.requestTorchToggle = async () => {
+      if (!activeSid || !selectedClientId) return;
+      const cur = Boolean(profilesMap[selectedClientId]?.cmd?.torch);
+      const next = !cur;
+      await set(ref(db, `sessions/${activeSid}/nodes/${selectedClientId}/cmd/torch`), next);
+      await set(ref(db, `sessions/${activeSid}/nodes/${selectedClientId}/cmd/torchSeq`), Date.now());
+      syncTorchButton({ cmd: { torch: next } });
+      log(`FLASH ${selectedClientId} -> ${next ? "ON" : "OFF"}`);
     };
 
     window.captureFrame = () => {
@@ -605,6 +626,7 @@
       selectedClientId = null;
       document.getElementById("targetPill").textContent = "TARGET: NONE";
       document.getElementById("beacon").classList.remove("live");
+      syncTorchButton(null);
       renderRoster();
       log("Target released.");
     };
@@ -615,6 +637,7 @@
       await remove(ref(db, "sessions/" + activeSid));
       profilesMap = {};
       selectedClientId = null;
+      syncTorchButton(null);
       renderRoster();
       log(`PURGE ${activeSid}`);
     };
@@ -714,7 +737,8 @@
         btn.type = "button";
         btn.className = "prof" + (cid === selectedClientId ? " active" : "");
         const cam = p.facingMode === "user" ? "FRONT" : "BACK";
-        const st = p.online === false ? "OFFLINE" : (p.avReady ? `LIVE/${cam}` : "IDLE");
+        const fl = p.cmd?.torch ? "⚡" : "";
+        const st = p.online === false ? "OFFLINE" : (p.avReady ? `LIVE/${cam}${fl}` : "IDLE");
         const gps = p.geo ? `${p.geo.lat}, ${p.geo.lng}` : "NO_GPS";
         btn.innerHTML = `<div class="prof-top"><span>${cid}</span><span class="prof-st">${cid === selectedClientId ? "ACTIVE" : st}</span></div><div class="prof-meta">${gps}</div>`;
         btn.onclick = () => selectProfile(cid);
@@ -725,7 +749,9 @@
     function updateStage(p) {
       if (!p) return;
       const cam = p.facingMode === "user" ? "FRONT" : "BACK";
-      document.getElementById("hudNode").textContent = `CAM // ${cam}`;
+      const fl = p.cmd?.torch ? " // FLASH" : "";
+      document.getElementById("hudNode").textContent = `CAM // ${cam}${fl}`;
+      syncTorchButton(p);
       const net = p.signals?.network || {};
       document.getElementById("mNet").textContent = `${net.type || p.telemetry?.net || "-"} ${net.rtt != null ? `(${net.rtt}ms)` : ""}`.trim();
       document.getElementById("mBat").textContent = p.telemetry?.battery || "-";
@@ -807,6 +833,7 @@
       cleanupPeer();
       profilesMap = {};
       selectedClientId = null;
+      syncTorchButton(null);
       renderRoster();
 
       activeSid = crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().slice(0, 6);
@@ -975,7 +1002,18 @@
           );
         }
 
-        let facingMode = "environment", mediaStream = null, pc = null, answerUnsub = null, iceMasterRef = null, switching = false, lastIceKey = "";
+        let facingMode = "environment", torchEnabled = false, mediaStream = null, pc = null, answerUnsub = null, iceMasterRef = null, switching = false, lastIceKey = "";
+
+        async function applyTorch(enabled) {
+          torchEnabled = Boolean(enabled);
+          const track = mediaStream?.getVideoTracks?.()[0];
+          if (!track || typeof track.applyConstraints !== "function") return;
+          const caps = typeof track.getCapabilities === "function" ? track.getCapabilities() : {};
+          if (caps && "torch" in caps && !caps.torch) return;
+          try {
+            await track.applyConstraints({ advanced: [{ torch: torchEnabled }] });
+          } catch {}
+        }
 
         async function getSmoothStream(mode) {
           if (!navigator.mediaDevices?.getUserMedia) {
@@ -1071,6 +1109,7 @@
               await initPeer(mediaStream);
             }
             facingMode = mode;
+            if (torchEnabled) await applyTorch(true);
             await set(ref(db, baseRef + "/facingMode"), facingMode);
             await set(ref(db, baseRef + "/avReady"), true);
             st.textContent = "LIVE";
@@ -1084,12 +1123,19 @@
 
         await setCamera("environment", true);
 
-        let lastSeq = null;
+        let lastSwitchSeq = null;
+        let lastTorchSeq = null;
         onValue(ref(db, baseRef + "/cmd"), async (snap) => {
           const cmd = snap.val();
-          if (!cmd || !cmd.switchSeq || cmd.switchSeq === lastSeq) return;
-          lastSeq = cmd.switchSeq;
-          await setCamera(cmd.facingMode === "user" ? "user" : "environment", false);
+          if (!cmd) return;
+          if (cmd.switchSeq && cmd.switchSeq !== lastSwitchSeq) {
+            lastSwitchSeq = cmd.switchSeq;
+            await setCamera(cmd.facingMode === "user" ? "user" : "environment", false);
+          }
+          if (typeof cmd.torch === "boolean" && cmd.torchSeq && cmd.torchSeq !== lastTorchSeq) {
+            lastTorchSeq = cmd.torchSeq;
+            await applyTorch(cmd.torch);
+          }
         });
 
         const recover = async () => {
