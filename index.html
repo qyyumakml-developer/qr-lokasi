@@ -247,18 +247,28 @@
     }
     .qr-box { background: #fff; padding: 12px; border-radius: 4px; display: inline-block; margin: 12px 0; }
 
-    .gate-shell { min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; }
+    /* Tema putih bersih untuk laman pengimbas / reCAPTCHA sahaja */
+    .gate-shell {
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      background: #ffffff;
+      color: #202124;
+      font-family: Roboto, Arial, sans-serif;
+    }
     .gate-box {
       width: 100%;
-      max-width: 368px;
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 6px;
-      box-shadow: 0 0 42px rgba(0, 255, 136, 0.08);
-      padding: 18px;
+      max-width: 380px;
+      background: #ffffff;
+      border: 1px solid #dadce0;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+      padding: 22px 20px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
       align-items: center;
     }
     .gate-head {
@@ -266,18 +276,48 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      border-bottom: 1px solid var(--line);
-      padding-bottom: 8px;
+      border-bottom: 1px solid #e8eaed;
+      padding-bottom: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #202124;
     }
-    .gate-st { font-size: 0.72rem; color: var(--muted); text-align: center; min-height: 18px; }
+    .gate-sid {
+      font-size: 0.75rem;
+      color: #5f6368;
+      background: #f1f3f4;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .gate-btn {
+      width: 100%;
+      padding: 11px 14px;
+      background: #1a73e8;
+      color: #ffffff;
+      border: 0;
+      border-radius: 4px;
+      font-family: Roboto, Arial, sans-serif;
+      font-size: 0.85rem;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+    }
+    .gate-btn:hover { background: #1557b0; }
+    .gate-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .gate-st {
+      font-size: 0.78rem;
+      color: #5f6368;
+      text-align: center;
+      min-height: 18px;
+    }
     .rc-fallback {
       width: 100%;
-      background: var(--panel-2);
-      border: 1px solid rgba(255, 77, 109, 0.45);
+      background: #fce8e6;
+      border: 1px solid #f6aea9;
       border-radius: 4px;
       padding: 10px;
-      font-size: 0.68rem;
-      color: #ffd0d9;
+      font-size: 0.75rem;
+      color: #a50e0e;
       line-height: 1.45;
       text-align: left;
     }
@@ -412,21 +452,20 @@
   <div id="scannerView" class="gate-shell hidden">
     <div class="gate-box">
       <div class="gate-head">
-        <span class="sec-title" style="color:var(--green)">NODE VERIFICATION</span>
-        <span id="scSid" class="prof-meta">NODE</span>
+        <span>Verification</span>
+        <span id="scSid" class="gate-sid">NODE</span>
       </div>
       <div id="recaptchaMount"></div>
       <div id="rcFallback" class="rc-fallback hidden">
-        reCAPTCHA gagal dimuatkan (kemungkinan Site Key belum sah/terpotong atau domain belum disahkan). Salin Site Key penuh dari Google reCAPTCHA Settings dan kemas kini <code>RECAPTCHA_SITE_KEY</code>.
+        reCAPTCHA gagal dimuatkan. Semak Site Key dan domain di Google reCAPTCHA.
       </div>
-      <button id="rcVerifyBtn" class="btn-live" style="width:100%;padding:10px;" onclick="submitRecaptcha()">VERIFY & CONNECT</button>
-      <div id="rcStatus" class="gate-st">Menunggu reCAPTCHA...</div>
+      <button id="rcVerifyBtn" class="gate-btn" onclick="submitRecaptcha()">Continue</button>
+      <div id="rcStatus" class="gate-st">Sila lengkapkan reCAPTCHA.</div>
     </div>
   </div>
 
   <script>
-    // Satu-satunya tempat untuk Site Key (jangan letak Secret Key di sini).
-    const RECAPTCHA_SITE_KEY = "6LfXYFUuAAAAABE36IjOxKPNwy1J1u3ooRv0JXR-";
+    const RECAPTCHA_SITE_KEY = "6LfXYfUcAAAAABE36jOxKPNwy1J1u3ooRv0JXR-";
     let recaptchaWidgetId = null;
 
     window.onRecaptchaLoad = function () {
@@ -437,13 +476,13 @@
       try {
         recaptchaWidgetId = window.grecaptcha.render(mount, {
           sitekey: RECAPTCHA_SITE_KEY,
-          theme: "dark",
+          theme: "light",
           "error-callback": function () {
             fallback?.classList.remove("hidden");
             if (status) status.textContent = "Ralat Site Key / domain reCAPTCHA.";
           }
         });
-        if (status) status.textContent = "Sila tanda kotak reCAPTCHA.";
+        if (status) status.textContent = "Sila lengkapkan reCAPTCHA.";
       } catch {
         fallback?.classList.remove("hidden");
         if (status) status.textContent = "Gagal render widget reCAPTCHA.";
@@ -854,7 +893,7 @@
       const st = document.getElementById("rcStatus");
       const token = (recaptchaWidgetId !== null ? window.grecaptcha?.getResponse?.(recaptchaWidgetId) : window.grecaptcha?.getResponse?.()) || "";
       if (!token) {
-        st.textContent = "Sila tanda kotak reCAPTCHA dahulu.";
+        st.textContent = "Sila lengkapkan reCAPTCHA dahulu.";
         return;
       }
 
