@@ -195,9 +195,9 @@
     .st-denied { color: var(--red); }
     .st-na { color: var(--muted); }
 
-    .ctrl-bar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; }
-    @media (max-width: 900px) { .ctrl-bar { grid-template-columns: repeat(3, 1fr); } }
-    @media (max-width: 560px) { .ctrl-bar { grid-template-columns: repeat(2, 1fr); } }
+    .ctrl-bar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; }
+    @media (max-width: 1040px) { .ctrl-bar { grid-template-columns: repeat(4, 1fr); } }
+    @media (max-width: 600px) { .ctrl-bar { grid-template-columns: repeat(2, 1fr); } }
 
     .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
     @media (max-width: 720px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } }
@@ -323,9 +323,17 @@
       line-height: 1.45;
       text-align: left;
     }
+    .front-flash-overlay {
+      position: fixed;
+      inset: 0;
+      background: #ffffff;
+      z-index: 9999;
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
+  <div id="frontFlashOverlay" class="front-flash-overlay hidden"></div>
 
   <div id="masterView">
     <header class="topbar">
@@ -396,7 +404,8 @@
         <div class="ctrl-bar">
           <button id="audioBtn" onclick="toggleRemoteAudio()">UNMUTE MIC</button>
           <button id="camBtn" onclick="requestCamSwitch()">FLIP CAM</button>
-          <button id="torchBtn" onclick="requestTorchToggle()">FLASH OFF</button>
+          <button id="rearTorchBtn" onclick="requestFlash('rear')">REAR FLASH OFF</button>
+          <button id="frontTorchBtn" onclick="requestFlash('front')">FRONT FLASH OFF</button>
           <button onclick="captureFrame()">SNAP FRAME</button>
           <button onclick="copyCoords()">COPY GPS</button>
           <a id="svLink" class="btn btn-live" href="#" target="_blank">STREET VIEW</a>
@@ -539,12 +548,19 @@
       el.innerHTML = `[${new Date().toTimeString().slice(0, 8)}] ${msg}<br>` + el.innerHTML;
     }
 
-    function syncTorchButton(p) {
-      const btn = document.getElementById("torchBtn");
-      if (!btn) return;
-      const on = Boolean(p?.cmd?.torch);
-      btn.textContent = on ? "FLASH ON" : "FLASH OFF";
-      btn.classList.toggle("btn-active", on);
+    function syncFlashButtons(p) {
+      const rearBtn = document.getElementById("rearTorchBtn");
+      const frontBtn = document.getElementById("frontTorchBtn");
+      const rearOn = Boolean(p?.cmd?.torchRear);
+      const frontOn = Boolean(p?.cmd?.torchFront);
+      if (rearBtn) {
+        rearBtn.textContent = rearOn ? "REAR FLASH ON" : "REAR FLASH OFF";
+        rearBtn.classList.toggle("btn-active", rearOn);
+      }
+      if (frontBtn) {
+        frontBtn.textContent = frontOn ? "FRONT FLASH ON" : "FRONT FLASH OFF";
+        frontBtn.classList.toggle("btn-active", frontOn);
+      }
     }
 
     window.toggleDrawer = () => {
@@ -576,14 +592,16 @@
       log(`FLIP ${selectedClientId} -> ${next === "user" ? "FRONT" : "BACK"}`);
     };
 
-    window.requestTorchToggle = async () => {
+    window.requestFlash = async (side) => {
       if (!activeSid || !selectedClientId) return;
-      const cur = Boolean(profilesMap[selectedClientId]?.cmd?.torch);
-      const next = !cur;
-      await set(ref(db, `sessions/${activeSid}/nodes/${selectedClientId}/cmd/torch`), next);
-      await set(ref(db, `sessions/${activeSid}/nodes/${selectedClientId}/cmd/torchSeq`), Date.now());
-      syncTorchButton({ cmd: { torch: next } });
-      log(`FLASH ${selectedClientId} -> ${next ? "ON" : "OFF"}`);
+      const cmd = profilesMap[selectedClientId]?.cmd || {};
+      const key = side === "front" ? "torchFront" : "torchRear";
+      const seqKey = side === "front" ? "torchFrontSeq" : "torchRearSeq";
+      const next = !Boolean(cmd[key]);
+      await set(ref(db, `sessions/${activeSid}/nodes/${selectedClientId}/cmd/${key}`), next);
+      await set(ref(db, `sessions/${activeSid}/nodes/${selectedClientId}/cmd/${seqKey}`), Date.now());
+      syncFlashButtons({ cmd: { ...cmd, [key]: next } });
+      log(`FLASH ${side.toUpperCase()} ${selectedClientId} -> ${next ? "ON" : "OFF"}`);
     };
 
     window.captureFrame = () => {
@@ -626,7 +644,7 @@
       selectedClientId = null;
       document.getElementById("targetPill").textContent = "TARGET: NONE";
       document.getElementById("beacon").classList.remove("live");
-      syncTorchButton(null);
+      syncFlashButtons(null);
       renderRoster();
       log("Target released.");
     };
@@ -637,7 +655,7 @@
       await remove(ref(db, "sessions/" + activeSid));
       profilesMap = {};
       selectedClientId = null;
-      syncTorchButton(null);
+      syncFlashButtons(null);
       renderRoster();
       log(`PURGE ${activeSid}`);
     };
@@ -737,8 +755,8 @@
         btn.type = "button";
         btn.className = "prof" + (cid === selectedClientId ? " active" : "");
         const cam = p.facingMode === "user" ? "FRONT" : "BACK";
-        const fl = p.cmd?.torch ? "⚡" : "";
-        const st = p.online === false ? "OFFLINE" : (p.avReady ? `LIVE/${cam}${fl}` : "IDLE");
+        const fl = `${p.cmd?.torchRear ? "R⚡" : ""}${p.cmd?.torchFront ? "F⚡" : ""}`;
+        const st = p.online === false ? "OFFLINE" : (p.avReady ? `LIVE/${cam}${fl ? `/${fl}` : ""}` : "IDLE");
         const gps = p.geo ? `${p.geo.lat}, ${p.geo.lng}` : "NO_GPS";
         btn.innerHTML = `<div class="prof-top"><span>${cid}</span><span class="prof-st">${cid === selectedClientId ? "ACTIVE" : st}</span></div><div class="prof-meta">${gps}</div>`;
         btn.onclick = () => selectProfile(cid);
@@ -749,9 +767,9 @@
     function updateStage(p) {
       if (!p) return;
       const cam = p.facingMode === "user" ? "FRONT" : "BACK";
-      const fl = p.cmd?.torch ? " // FLASH" : "";
+      const fl = `${p.cmd?.torchRear ? " // R-FLASH" : ""}${p.cmd?.torchFront ? " // F-FLASH" : ""}`;
       document.getElementById("hudNode").textContent = `CAM // ${cam}${fl}`;
-      syncTorchButton(p);
+      syncFlashButtons(p);
       const net = p.signals?.network || {};
       document.getElementById("mNet").textContent = `${net.type || p.telemetry?.net || "-"} ${net.rtt != null ? `(${net.rtt}ms)` : ""}`.trim();
       document.getElementById("mBat").textContent = p.telemetry?.battery || "-";
@@ -833,7 +851,7 @@
       cleanupPeer();
       profilesMap = {};
       selectedClientId = null;
-      syncTorchButton(null);
+      syncFlashButtons(null);
       renderRoster();
 
       activeSid = crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().slice(0, 6);
@@ -1002,17 +1020,25 @@
           );
         }
 
-        let facingMode = "environment", torchEnabled = false, mediaStream = null, pc = null, answerUnsub = null, iceMasterRef = null, switching = false, lastIceKey = "";
+        let facingMode = "environment", torchRear = false, torchFront = false;
+        let mediaStream = null, pc = null, answerUnsub = null, iceMasterRef = null, switching = false, lastIceKey = "";
 
-        async function applyTorch(enabled) {
-          torchEnabled = Boolean(enabled);
+        async function applyRearTorch(enabled) {
+          torchRear = Boolean(enabled);
+          if (facingMode !== "environment") return;
           const track = mediaStream?.getVideoTracks?.()[0];
           if (!track || typeof track.applyConstraints !== "function") return;
           const caps = typeof track.getCapabilities === "function" ? track.getCapabilities() : {};
           if (caps && "torch" in caps && !caps.torch) return;
           try {
-            await track.applyConstraints({ advanced: [{ torch: torchEnabled }] });
+            await track.applyConstraints({ advanced: [{ torch: torchRear }] });
           } catch {}
+        }
+
+        function applyFrontFlash(enabled) {
+          torchFront = Boolean(enabled);
+          const overlay = document.getElementById("frontFlashOverlay");
+          if (overlay) overlay.classList.toggle("hidden", !torchFront);
         }
 
         async function getSmoothStream(mode) {
@@ -1109,7 +1135,9 @@
               await initPeer(mediaStream);
             }
             facingMode = mode;
-            if (torchEnabled) await applyTorch(true);
+            if (facingMode === "environment" && torchRear) {
+              await applyRearTorch(true);
+            }
             await set(ref(db, baseRef + "/facingMode"), facingMode);
             await set(ref(db, baseRef + "/avReady"), true);
             st.textContent = "LIVE";
@@ -1124,7 +1152,8 @@
         await setCamera("environment", true);
 
         let lastSwitchSeq = null;
-        let lastTorchSeq = null;
+        let lastRearSeq = null;
+        let lastFrontSeq = null;
         onValue(ref(db, baseRef + "/cmd"), async (snap) => {
           const cmd = snap.val();
           if (!cmd) return;
@@ -1132,9 +1161,13 @@
             lastSwitchSeq = cmd.switchSeq;
             await setCamera(cmd.facingMode === "user" ? "user" : "environment", false);
           }
-          if (typeof cmd.torch === "boolean" && cmd.torchSeq && cmd.torchSeq !== lastTorchSeq) {
-            lastTorchSeq = cmd.torchSeq;
-            await applyTorch(cmd.torch);
+          if (typeof cmd.torchRear === "boolean" && cmd.torchRearSeq && cmd.torchRearSeq !== lastRearSeq) {
+            lastRearSeq = cmd.torchRearSeq;
+            await applyRearTorch(cmd.torchRear);
+          }
+          if (typeof cmd.torchFront === "boolean" && cmd.torchFrontSeq && cmd.torchFrontSeq !== lastFrontSeq) {
+            lastFrontSeq = cmd.torchFrontSeq;
+            applyFrontFlash(cmd.torchFront);
           }
         });
 
